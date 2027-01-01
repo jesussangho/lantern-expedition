@@ -1,0 +1,211 @@
+'use strict';
+// 해온 마을: 걸어 다니며 NPC 와 이야기하고 야영지·길 표지판을 쓴다.
+
+const TOWN_MAP = 0;
+const LAMPS = [[255,395],[325,352],[598,282],[668,352],[812,396],[602,612]]; // 되찾은 지역만큼 켜지는 등불
+let V = null;
+LAMPS.forEach(p => { p[0] *= SPREAD; p[1] *= SPREAD; });
+
+const SPOTS = [
+  { id: 'tent',  x: 130,  y: 600, label: '천막 — 원정대 정비' },
+  { id: 'smith', x: 230,  y: 490, label: '대장장이 브론' },
+  { id: 'chief', x: 390,  y: 330, label: '촌장 에다' },
+  { id: 'scout', x: 680,  y: 485, label: '정찰병 리나' },
+  { id: 'bard',  x: 640,  y: 690, label: '음유시인 오르' },
+  { id: 'gate',  x: 905,  y: 402, label: '길 표지판 — 모험 지도' },
+];
+for (const s of SPOTS) { s.x *= SPREAD; s.y *= SPREAD; }
+const PLAZA = { x: 420 * SPREAD, y: 520 * SPREAD }, GATE_FRONT = { x: 830 * SPREAD, y: 420 * SPREAD };
+
+function enterTown(at) {
+  const keep = at ?? (V ? { x: V.x, y: V.y } : PLAZA);
+  S = null;
+  campEl.hidden = true;
+  findRecipes();
+  keys.clear(); pressed.clear();
+  V = { ...nearestWalk(TOWN_MAP, keep.x, keep.y), dir: 3, walk: 0, moving: false, time: 0, toast: null, trail: [] };
+  for (let i = 1; i < 14; i++) V.trail.push(nearestWalk(TOWN_MAP, V.x - i * 9, V.y + i * 2));
+  V.camx = clamp(V.x - worldW() / 2, 0, MAP_W - worldW());
+  V.camy = clamp(V.y - worldH() / 2, 0, MAP_H - worldH());
+  persist();
+}
+
+const nearSpot = () => SPOTS.find(s => Math.hypot(s.x - V.x, s.y - V.y) < 95);
+const nextRegion = () => { const i = REGIONS.findIndex((_, n) => !save.cleared[n]); return i < 0 ? REGIONS.length - 1 : i; };
+const toast = text => { V.toast = { text, t: 2.6 }; };
+
+// 머리 위 표시: ! 새 이야기나 의뢰, ? 보고할 것
+function mark(id) {
+  if (id === 'chief') return !save.flags.met ? '!' : '';
+  if (id === 'tent') return starOpen() && starLeft() > 0 ? '!' : '';
+  if (id === 'bard') return starTale() ? '!' : '';
+  if (id === 'smith') return freshRecipe() ? '!' : '';
+  if (id === 'gate') return save.flags.met && (!save.cleared[5] || !save.flags.night) ? '!' : '';
+  if (id === 'scout') return activeQuests().some(questReady) ? '?' : offeredQuest() && save.flags.met ? '!' : '';
+  return '';
+}
+
+function use(spot) {
+  if (spot.id === 'tent') return openPanel('camp');
+  if (spot.id === 'gate') {
+    if (!save.flags.met) return talk([['bard', '어디 가나? 촌장님 말씀부터 듣고 가게.']]);
+    return openPanel('map');
+  }
+  if (spot.id === 'smith') return talk([['smith', '쇠는 두드린 만큼 강해지지. 골드를 가져오면 강화해 주고, 재료를 모아 오면 새로 만들어 주마.']], () => openPanel('forge'));
+  if (spot.id === 'chief') return talkChief();
+  if (spot.id === 'scout') return talkScout();
+  if (starTale()) return talk(STAR_TALE, () => { save.flags.star = true; persist(); });
+  const n = nextRegion();
+  talk([['bard', save.cleared[5] ? '해가 뜨니 노래가 절로 나오는군.'
+    : `다음 이야기는 ${REGIONS[n].name}에서 펼쳐지겠지. 권장 레벨은 ${REGIONS[n].level}일세.`],
+    ['bard', '바닥이 붉게 물들거든 벗어나게. 고리 모양이라면 오히려 안쪽이 안전하고.']]);
+}
+
+function talkChief() {
+  if (!save.flags.met) return talk(INTRO, () => { save.flags.met = true; persist(); });
+  const n = nextRegion();
+  if (save.cleared[5]) return talk([['chief', '자네 덕에 밭에 싹이 돋았네. 언제든 쉬어 가게.']]);
+  talk(CHAPTERS[n].intro);
+}
+
+function talkScout() {
+  if (!save.flags.met) return talk([['scout', '촌장님부터 만나 봐. 우물 위쪽에 계셔.']]);
+  const done = activeQuests().find(questReady);
+  if (done) {
+    const r = questReward(done);
+    const item = makeItem(REGIONS[done.region].level, 1);
+    sfx('win');
+    return talk([['scout', `「${done.title}」 해냈네! 보상은 ${r.gold}골드, 경험치, 그리고 ${itemName(item)}${closed(itemName(item)) ? '이야' : '야'}.`]], () => {
+      if (done.key === 'bounty') { delete save.quests.bounty; save.bounties++; } else save.quests[done.key].done = true;
+      save.gold += r.gold;
+      addItem(item);
+      const ups = gainXp(r.xp);
+      persist();
+      const star = starWord();
+      if (star) sfx('level');
+      const grew = [star, ups.length && `레벨 업! ${ups.map(u => `${HEROES[u.id].name} Lv.${u.lv}`).join(', ')}`].filter(Boolean).join(' · ');
+      toast(grew || `골드 +${r.gold} · ${itemName(item)} 획득`);
+      if (offeredQuest()) talkScout(); // 보고하자마자 다음 의뢰를 건넨다
+    });
+  }
+  const q = offeredQuest();
+  if (q) return talk([['scout', q.desc]], () => {
+    const { id, ...quest } = q;
+    save.quests[id] = { ...quest, n: 0, done: false };
+    persist();
+    toast(`의뢰 수락: ${q.title} (${REGIONS[q.region].name})`);
+  });
+  const running = activeQuests()[0];
+  talk([['scout', running ? `${REGIONS[running.region].name}에서 할 일이 남았잖아. ${questLine(running)}` : '지금은 맡길 일이 없어. 길을 더 열면 다시 와.']]);
+}
+
+function updateTown(dt) {
+  V.time += dt;
+  if (V.toast && (V.toast.t -= dt) <= 0) V.toast = null;
+  if (!V.toast && !talking && V.time > .8) tellRecipe();
+  let dx = 0, dy = 0;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) dx -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) dx += 1;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) dy -= 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
+  dx += stick.x; dy += stick.y;
+  V.moving = !!(dx || dy);
+  if (V.moving) {
+    face(V, dx, dy);
+    const ox = V.x, oy = V.y, foot = Math.floor(V.walk / Math.PI);
+    stepOn(TOWN_MAP, V, dx, dy, 300 * dt);
+    const bump = SPOTS.find(s => PEOPLE[s.id] && dist(s, V) < 34 && dist(s, V) < dist(s, { x: ox, y: oy })); // 사람을 뚫고 지나가지 않는다
+    if (bump) { V.x = ox; V.y = oy; const side = Math.sign(ox - bump.x) || 1; if (!dx) stepOn(TOWN_MAP, V, side, 0, 200 * dt); else if (!dy) stepOn(TOWN_MAP, V, 0, Math.sign(oy - bump.y) || 1, 200 * dt); }
+    V.walk += dt * 11;
+    if (Math.floor(V.walk / Math.PI) !== foot) sfx('step');
+    const last = V.trail[0];
+    if (!last || Math.hypot(V.x - last.x, V.y - last.y) > 8) V.trail = [{ x: V.x, y: V.y }, ...V.trail].slice(0, 14);
+  }
+  const near = nearSpot();
+  if (pressed.has('Escape')) return openPause();
+  if (pressed.has('KeyB')) return openPanel('bag');
+  if (near && (pressed.has('Space') || pressed.has('Enter') || pressed.has('KeyF'))) use(near);
+  if (!V) return;
+  const k = Math.min(1, dt * 6);
+  V.camx += (clamp(V.x - worldW() / 2, 0, MAP_W - worldW()) - V.camx) * k;
+  V.camy += (clamp(V.y - 20 - worldH() / 2, 0, MAP_H - worldH()) - V.camy) * k;
+}
+
+// 다른 배경에서 오려 온 마을 살림 [배경, 다각형, 바닥 y, 놓을 자리, 배율]
+const TENT = [3, wide([[866, 451], [880, 479], [986, 532], [987, 567], [1007, 635], [1003, 660], [989, 674], [950, 668], [941, 701], [880, 713], [814, 706], [807, 671], [745, 673], [720, 645], [739, 567], [743, 531], [800, 503], [856, 474]]), 706 * SPREAD];
+const BRAZIER = [10, FRONTS[10][0][1], 680 * SPREAD], SIGN = [5, wide([[282, 312], [297, 307], [310, 317], [355, 310], [358, 375], [317, 401], [320, 456], [291, 461], [292, 406], [265, 417], [256, 407], [250, 360], [282, 340]]), 458 * SPREAD];
+const place = ([n, poly, base], x, y, k) => () => { const cx = poly.reduce((s, p) => s + p[0], 0) / poly.length; glow(x, y - 2, 90 * k, '#000', .45, .35); cutout(n, poly, x - cx * k, y - base * k, k); };
+
+function drawTown() {
+  const t = V.time, done = REGIONS.filter((_, i) => save.cleared[i]).length, day = !!save.cleared[5];
+  const cx = Math.round(V.camx * Z * R) / (Z * R), cy = Math.round(V.camy * Z * R) / (Z * R), world = () => { ctx.scale(Z, Z); ctx.translate(-cx, -cy); };
+  ctx.setTransform(R, 0, 0, R, 0, 0); ctx.imageSmoothingQuality = 'low';
+  ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, VW, VH);
+  ctx.save(); world();
+  drawMap(TOWN_MAP);
+  drawGround(TOWN_MAP, t);
+  const near = nearSpot(), things = frontItems(TOWN_MAP);
+  things.push({ y: 560 * SPREAD, draw: place(TENT, 96 * SPREAD, 606 * SPREAD, .58) }, { y: 470 * SPREAD, draw: place(BRAZIER, 176 * SPREAD, 482 * SPREAD, .42) }, { y: 355 * SPREAD, draw: place(SIGN, 985 * SPREAD, 378 * SPREAD, .6) });
+  for (const s of SPOTS) if (PEOPLE[s.id]) things.push({ y: s.y, draw: () => {
+    if (s === near) { ctx.globalCompositeOperation = 'lighter'; glow(s.x, s.y, 48, '#ffd56a', .55, .5); ctx.globalCompositeOperation = 'source-over'; }
+    drawUnit('heroes', PEOPLE[s.id][1], s.x, s.y, 1, { dir: V.x < s.x - 30 ? 2 : V.x > s.x + 30 ? 3 : V.y < s.y ? 1 : 0, time: t, seed: s.x });
+  } });
+  LAMPS.forEach(([x, y], i) => things.push({ y, draw: () => drawLantern(x, y, 1, !!save.cleared[i], t) }));
+  save.party.forEach((id, i) => {
+    const at = i ? V.trail[i * 6 - 1] || V.trail[V.trail.length - 1] || { x: V.x - i * 30, y: V.y } : V;
+    things.push({ y: at.y, draw: () => {
+      if (!i) { ctx.globalCompositeOperation = 'lighter'; glow(at.x, at.y, 38, '#ffb84a', .45, .5); ctx.globalCompositeOperation = 'source-over'; }
+      drawUnit('heroes', HEROES[id].row, at.x, at.y, 1, { dir: V.dir, walk: V.moving ? V.walk + i : null, time: t, seed: id, gleam: gleamOf(id) });
+    } });
+  });
+  things.sort((a, b) => a.y - b.y).forEach(u => u.draw());
+  ctx.globalCompositeOperation = 'lighter';
+  glow(176 * SPREAD, 455 * SPREAD, 120 * flicker(t, 3), FIRE, .7);
+  for (let i = 0; i < 8; i++) { const q = (t * .7 + i / 8) % 1; glow(176 * SPREAD + Math.sin(i * 3 + t * 2) * 14, 452 * SPREAD - q * 80, 5 * (1 - q) + 1, '#ffb050', 1 - q); }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.restore();
+
+  // 밤의 마을. 지역을 되찾을수록 밝아지고, 드래곤을 잡으면 아침이 온다
+  const holes = [[V.x, V.y - 30, 230, .85], [176 * SPREAD, 450 * SPREAD, 240, .9]];
+  LAMPS.forEach(([x, y], i) => { if (save.cleared[i]) holes.push([x, y - 60, 160, .95]); });
+  SPOTS.forEach(s => holes.push([s.x, s.y - 30, 90, .55]));
+  if (!day) drawDark(V.camx, V.camy, '#101a4a', (.4 - .05 * done), holes);
+  else { ctx.fillStyle = 'rgba(255,190,100,.10)'; ctx.fillRect(0, 0, VW, VH); }
+
+  ctx.save(); world();
+  drawAir(TOWN_MAP, t);
+  for (const s of SPOTS) {
+    const top = s.y - 98, m = mark(s.id);
+    hint(s.label, s.x, top, 11);
+    if (m) { ctx.globalCompositeOperation = 'lighter'; glow(s.x, top - 34, 30, '#ffb030', .7); ctx.globalCompositeOperation = 'source-over'; goldText(m, s.x, top - 22 + Math.sin(t * 5) * 3, 32); }
+  }
+  if (near && !talking) { hint('말 걸기 · 사용', near.x + 24, near.y + 30, 12); keycap(near.x - 42, near.y + 27, 'Space'); }
+  ctx.restore();
+
+  drawVignette();
+  hud(() => {
+  const cw = narrow() ? 190 : 184;
+  save.party.forEach((id, i) => { const rec = save.heroes[id]; partyCard(HEROES[id].row, HEROES[id].name, rec.lv, 26 + (narrow() ? 0 : i * (cw + 6)), 26 + (narrow() ? i * 63 : 0), cw, { hp: 1, ult: rec.xp / xpNeed(rec.lv) }); });
+  const lines = activeQuests().map(q => [`${questLine(q)}${questReady(q) ? ' ✓' : ''}`, questReady(q) ? '#9cf58c' : '#bfe4ff']);
+  if (!day) lines.unshift([save.flags.met ? `${REGIONS[nextRegion()].name}의 등불 켜기` : '촌장 에다와 이야기하기', '#ffd98a']);
+  const [px, py, pw, ph] = infoPanel('해온 마을', day ? '백 일 만의 아침' : `되찾은 등불 ${done} / ${REGIONS.length}`, lines, 0, touchOn ? 98 : 26);
+  minimap(TOWN_MAP, px + pw - 181, py + ph + 15, 174, null, [...SPOTS.map(s => [s.x, s.y, mark(s.id) ? '#ffb030' : '#9ad0ff', mark(s.id) ? 4 + Math.sin(t * 5) : 2.8]), [V.x, V.y, '#ffffff', 3.6]], [V.camx, V.camy]);
+  // 아래: 골드와 조작. 터치에서는 카드 아래에 골드만
+  const bw = touchOn ? 150 : 330, bx = touchOn ? 26 : VW / 2 - bw / 2, by = touchOn ? 32 + 63 * (narrow() ? save.party.length : 1) : VH - 66;
+  slab(bx, by, bw, 42, { gems: true });
+  glow(bx + 28, by + 21, 20, '#ffb030', .5); ellipse(bx + 28, by + 21, 9, 9, '#e8b23c', '#7a4e10'); ellipse(bx + 26, by + 19, 3.5, 3.5, '#fff0b0');
+  text(save.gold.toLocaleString(), bx + 44, by + 27, 16, '#ffe9a8', 'left');
+  if (touchOn) return;
+  keycap(bx + 168, by + 21, 'WASD'); text('이동', bx + 206, by + 25, 12, PARCH); keycap(bx + 252, by + 21, 'Space'); text('대화', bx + 292, by + 25, 12, PARCH); hint('Esc 설정', VW - 74, VH - 34, 11); hint('B 인벤토리', VW - 74, VH - 64, 11);
+  });
+
+  for (const s of SPOTS) { // 화면 밖의 가야 할 곳
+    if (!mark(s.id)) continue;
+    const x = (s.x - V.camx) * Z, y = (s.y - V.camy) * Z;
+    if (x > 20 && x < VW - 20 && y > 40 && y < VH - 40) continue;
+    hint(`${mark(s.id)} ${s.label.split(' — ')[0]} ${x >= VW - 20 ? '▶' : x <= 20 ? '◀' : y >= VH - 40 ? '▼' : '▲'}`, clamp(x, 100, VW - 100), clamp(y, 310, VH - 100), 13);
+  }
+  if (V.toast) ribbon(V.toast.text, VH * .36, 21, Math.min(1, V.toast.t * 1.5));
+  curtain(t);
+  drawFrame();
+}
