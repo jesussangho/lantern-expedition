@@ -233,7 +233,7 @@ function craftAct(act, id) { // 제작·분해의 단추면 처리하고 true
   else if (act === 'craft') craftItem();
   else if (act === 'again') craft.done = craft.fail = null;
   else if (act === 'putit') { equip(craft.who, craft.done.id); sfx('ui'); }
-  else if (act === 'wearit') { const it = craft.done; openPanel('bag'); bagTab = it.slot; bagItem = it.id; }
+  else if (act === 'wearit') { const it = craft.done; openPanel('bag'); goBagTab(it.slot); bagItem = it.id; }
   else if (act === 'salvage') salvagePicked();
   else if (act === 'unsalvage') undoSalvage();
   else return false;

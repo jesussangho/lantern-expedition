@@ -1301,10 +1301,10 @@ function drawHud() {
     ...S.party.filter(h => h.hp > 0).map(h => [h.x, h.y, h === leader() ? '#ffffff' : '#6ab0ff', h === leader() ? 3.6 : 2.4]),
   ], [S.camx, S.camy]);
   if (!touchOn) drawConsole();
-  drawBoonList();
+  const boonLow = drawBoonList();
   const chief = S.boss?.hp > 0 ? S.boss : S.mid?.hp > 0 ? S.mid : null;
   if (chief) {
-    const w = Math.min(460, VW - 120), x = VW / 2 - w / 2, y = narrow() ? Math.max(300, py + ph + 15 + 174 * MAP_H / MAP_W + 42) : touchOn ? 152 : 128; // 좁은 화면에서는 작은 지도 아래
+    const w = Math.min(460, VW - 120), x = VW / 2 - w / 2, y = narrow() ? Math.max(300, py + ph + 15 + 174 * MAP_H / MAP_W + 42, touchOn ? boonLow + 40 : 0) : touchOn ? 152 : 128; // 좁은 화면에서는 작은 지도와 축복 목록 아래
     slab(x - 14, y - 12, w + 28, 30, { gems: true });
     chief.ghost = Math.max(chief.hp, (chief.ghost ?? chief.max) - Math.max(1, (chief.ghost ?? chief.max) - chief.hp) * .035); // 깎인 만큼 하얗게 남았다 줄어든다
     gauge(x, y - 2, w, 11, chief.ghost / chief.max, ['#fff6e0', '#ffe0b0', '#c89a60']);

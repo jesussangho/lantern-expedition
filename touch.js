@@ -42,9 +42,8 @@ function releasePads() { // 창이 뜨거나 화면을 떠나면 누름을 모�
 }
 // 화면 크기에 따라 달라지는 자리. 카드는 그림판이 그리고, 여기서는 누를 자리만 겹친다
 function placePads() {
-  const g = hudFit(), wide = innerWidth >= innerHeight, put = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+  const g = hudFit(), wide = cardsWide(), put = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
   for (let i = 0; i < PARTY_SIZE; i++) put(PADS['hero' + i], (26 + (wide ? i * 190 : 0)) * g, (26 + (wide ? 0 : i * 63)) * g - (wide ? 2 : 0), 184 * g, wide ? 44 : 63 * g);
-  put(PADS.pause, wide ? (26 + PARTY_SIZE * 190 + 24) * g : 212 * g, 26 * g - 2, 44, 44);
   const s = padScale(), low = ROUNDS.ult[1] * s + 30 * s > innerHeight - 90;
   for (const n in ROUNDS) {
     const [x, y, d] = (n === 'ult' && low ? ULT_LOW : ROUNDS[n]).map(v => v * s);
@@ -112,7 +111,8 @@ for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) padEl.add
 
 // 지금 화면에 맞는 단추 묶음
 function padNow() {
-  if (!touchOn || paused || !autoAskEl.hidden || !campEl.hidden || !titleEl.hidden || talking || asking) return 'none';
+  if (!touchOn || paused || !autoAskEl.hidden || !campEl.hidden || !titleEl.hidden) return 'none';
+  if (talking || asking) return S && !S.scene && !S.over && !S.choice && !S.camp && !film ? 'talk' : 'none'; // 말하는 동안에는 멈춤 단추의 자리만 지킨다
   if (film) return 'film';
   if (V) return 'town';
   if (!S || S.scene) return 'none';

@@ -186,20 +186,34 @@ function autoPick(dt) { // 프레임마다: 대화, 선택지, 카드, 모닥불
 }
 
 // ── 단추 ──
+const TOOL_GAP = 7;
+const cardsWide = () => innerWidth / hudFit() >= 900; // 영웅 카드가 가로로 놓이는가 (game.js 의 narrow 와 같은 기준)
+const cardsLow = () => 84 + (cardsWide() ? 0 : ((S?.party.length || 1) - 1) * 63); // 영웅 카드의 아래 끝 (정보판 단위)
+const toolsLow = () => cardsLow() + (44 + TOOL_GAP * 2) / hudFit(); // 단추 줄의 아래 끝
 function placeAuto() {
   const g = touchOn ? hudFit() : 1 / unit(), wide = touchOn ? innerWidth >= innerHeight : !narrow(), put = (x, y, w, h) => Object.assign(autoEl.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
-  if (S?.choice || S?.camp) return put(16, 16, 60, 44);
-  if (touchOn) return wide ? put((26 + PARTY_SIZE * 190 + 24) * g + 48, 26 * g - 2, 44, 44) : put(212 * g, 26 * g + 46, 44, 44);
+  if (S?.choice || S?.camp) { // 고르는 카드가 뜨면 제목을 가리지 않게 왼쪽 위 구석으로 비킨다
+    Object.assign(dozeBtn.style, wide ? { left: '80px', top: '16px' } : { left: '16px', top: '66px' });
+    return put(16, 16, 56, 44);
+  }
+  if (touchOn) { // 영웅 카드 바로 아래에 한 줄: 멈춤, 오토, 가방, 절전
+    const x = 26 * g, top = cardsLow() * g + TOOL_GAP + 'px';
+    Object.assign(PADS.pause.style, { left: x + 'px', top, width: '44px', height: '44px' });
+    Object.assign(bagBtn.style, { left: x + 108 + 'px', top });
+    Object.assign(dozeBtn.style, { left: x + 156 + 'px', top });
+    return put(x + 48, parseFloat(top), 56, 44);
+  }
   put(wide ? (26 + PARTY_SIZE * 190 + 6) * g : 224 * g, 26 * g, 92, 46);
 }
 let autoLook = '';
 function autoTick() {
   const show = !!S && !S.over && !S.scene && !paused && !film && autoAskEl.hidden && campEl.hidden && titleEl.hidden;
-  const look = [show, autoLv, autoFor, touchOn, !!(S?.choice || S?.camp), innerWidth, innerHeight].join();
+  const look = [show, autoLv, autoFor, touchOn, !!(S?.choice || S?.camp), S?.party.length, innerWidth, innerHeight].join();
   if (look !== autoLook) {
     autoLook = look; autoEl.hidden = !show; placeAuto();
     autoEl.dataset.lv = autoLv;
-    autoEl.innerHTML = `${AUTO_NAMES[autoLv]}${touchOn ? '' : '<kbd>O</kbd>'}${autoLv ? `<small>${autoFor === 'gold' ? '골드' : '장비'}</small>` : ''}`;
+    const aim = autoFor === 'gold' ? '골드' : '장비';
+    autoEl.innerHTML = touchOn ? `오토${autoLv ? `·${aim}` : ''}` : `${AUTO_NAMES[autoLv]}<kbd>O</kbd>${autoLv ? `<small>${aim}</small>` : ''}`; // 터치에서는 그림으로 빠르기를 보인다
     autoEl.ariaLabel = ['오토 꺼짐', '오토 켜짐', '오토 두 배 빠르게'][autoLv];
   }
   // 손을 대지 않는 동안 휴대폰 화면이 꺼지지 않게 한다

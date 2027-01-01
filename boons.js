@@ -143,11 +143,14 @@ function drawPrey() {
   ctx.strokeStyle = '#ff5a4a'; ctx.lineWidth = 2.5;
   for (let i = 0; i < 4; i++) { const a = S.time * 1.5 + i * Math.PI / 2; ctx.beginPath(); ctx.arc(f.x, y, r, a, a + .8); ctx.stroke(); }
 }
+const boonTop = () => touchOn ? toolsLow() : narrow() ? 26 + S.party.length * 63 + 8 : 96;
 function drawBoonList() { // 영웅 카드 아래: 지금 가진 축복
-  const x0 = 30, tall = S.boon.length > 3; let y = narrow() ? 26 + S.party.length * 63 + 8 : 96, x = x0; // 넷부터는 세로로 쌓는다
+  const x0 = 30, tall = S.boon.length > 3, fold = touchOn && narrow(); let y = boonTop(), x = x0; // 넷부터는 세로로 쌓는다. 휴대폰 세로 화면에서는 줄을 바꿔 가며 가로로 놓는다
   S.boon.forEach(id => {
     const b = boonOf(id), on = resonant(id), w = 30 + b.name.length * 12.5;
+    if (fold && x > x0 && x + w > VW - 30) { x = x0; y += 27; }
     slab(x, y, w, 24, { hot: on }); gem(ctx, x + 12, y + 12, 4, on ? '#8ff0ff' : '#ffb04a');
-    fit(b.name, x + 22, y + 17, 12, on ? '#c8f4ff' : PARCH, 'left', w - 27); if (tall) y += 27; else x += w + 5;
+    fit(b.name, x + 22, y + 17, 12, on ? '#c8f4ff' : PARCH, 'left', w - 27); if (tall && !fold) y += 27; else x += w + 5;
   });
+  return S.boon.length ? y + 24 : y;
 }

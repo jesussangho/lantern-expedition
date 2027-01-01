@@ -150,6 +150,13 @@ function equip(heroId, itemId) {
   save.heroes[heroId].gear[it.slot] = itemId;
   persist();
 }
+const roomToStrip = n => bagCount() + n <= BAG_LIMIT; // 가방이 넘치면 벗은 장비가 저절로 분해될 수 있다
+function unequip(heroId, slots) { // 장비를 벗어 가방에 넣는다
+  const gear = save.heroes[heroId].gear, off = slots.filter(slot => gear[slot]);
+  if (!off.length || !roomToStrip(off.length)) return;
+  for (const slot of off) delete gear[slot];
+  persist();
+}
 function autoEquip() {
   for (const rec of Object.values(save.heroes)) rec.gear = {};
   const order = [...save.party, ...Object.keys(save.heroes).map(Number).filter(id => !save.party.includes(id))];
@@ -306,7 +313,10 @@ function gearTab(rec) {
       <span>${itemText(it)}</span>${uniqueLine(it)}<span class="diff">${diffText(it, now)}</span></button>`; };
   const spare = spareItems(slotOpen);
   const others = save.items.filter(i => i.slot === slotOpen && i !== now && ownerOf(i.id) !== undefined).sort((a, b) => itemScore(b) - itemScore(a));
+  const worn = Object.keys(SLOTS).filter(slot => wornBy(rec, slot)).length;
   return `<div class="slots">${slots}</div>
+    <div class="bar strip"><b>장비 벗기</b><span class="${worn && !roomToStrip(1) ? 'down' : ''}">${!worn ? '낀 장비가 없습니다' : roomToStrip(now ? 1 : worn) ? '벗은 장비는 가방으로 갑니다' : '가방이 가득해 벗을 수 없습니다'}</span>
+      <button data-act="off" data-id="${slotOpen}" ${now && roomToStrip(1) ? '' : 'disabled'}>${SLOTS[slotOpen]} 벗기</button><button data-act="offall" ${worn && roomToStrip(worn) ? '' : 'disabled'}>모두 벗기</button></div>
     <div class="bar"><b>${SLOTS[slotOpen]} 바꾸기</b><span>누르면 바로 낍니다</span><button data-act="auto" title="모든 동료의 장비를 출전 순서대로 다시 나눕니다">모든 동료 자동 장착</button></div>
     <div class="scroll" data-scroll="bag-${detail}-${slotOpen}">
       <div class="bag">${spare.map(card).join('') || `<p>이 부위에 낄 장비가 가방에 없습니다.</p>`}</div>
@@ -545,14 +555,17 @@ campEl.addEventListener('click', e => {
   else if (act.startsWith('star')) starAct(act, b.dataset.id);
   else if (act === 'up') save.heroes[detail].spent[id]++;
   else if (act === 'equip') equip(detail, id);
+  else if (act === 'off') unequip(detail, [b.dataset.id]);
+  else if (act === 'offall') unequip(detail, Object.keys(SLOTS));
+  else if (act === 'takeoff') unequip(id, [save.items.find(i => i.id === bagItem).slot]);
   else if (act === 'auto') autoEquip();
   else if (act === 'tab') tab = b.dataset.id;
   else if (act === 'slot') slotOpen = b.dataset.id;
   else if (act === 'tool') { chosen[b.dataset.id] = !chosen[b.dataset.id]; forgeArmed = null; forgeNote = ''; }
   else if (act === 'bag') { openPanel('bag'); return; }
-  else if (act === 'btab') { bagTab = b.dataset.id; sellSure = false; }
+  else if (act === 'btab') goBagTab(b.dataset.id);
   else if (act === 'lock') { const it = save.items.find(i => i.id === id); if (it.lock) delete it.lock; else it.lock = true; picked.delete(id); }
-  else if (act === 'tosell') { bagTab = 'sell'; picked.add(id); sellSure = false; }
+  else if (act === 'tosell' || act === 'tomelt') { goBagTab(act === 'tosell' ? 'sell' : 'melt'); picked.add(id); }
   else if (act === 'mark') { if (!picked.delete(id)) picked.add(id); sellSure = false; }
   else if (act === 'sellall') pickAll(id);
   else if (act === 'sell') sellPicked();
@@ -572,7 +585,7 @@ campEl.addEventListener('click', e => {
   if (save) persist();
   renderCamp();
   if (act === 'view' || act === 'look' || act === 'pick') goSide('detail');
-  else if (act === 'btab' || act === 'ftab' || act === 'mode' || act === 'tosell' || act === 'again' || (act === 'party' && swapping !== null)) goSide('list'); // 누구와 바꿀지 묻는 줄은 맨 위에 있다
+  else if (act === 'btab' || act === 'ftab' || act === 'mode' || act === 'tosell' || act === 'tomelt' || act === 'again' || (act === 'party' && swapping !== null)) goSide('list'); // 누구와 바꿀지 묻는 줄은 맨 위에 있다
   else if (act === 'wearit') goSide('detail');
 });
 addEventListener('keydown', e => {
@@ -584,7 +597,7 @@ addEventListener('keydown', e => {
   }
   if (panel === 'map' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'KeyB') { if (e.repeat || striking) return; sfx('ui'); if (panel === 'bag') leavePanel(); else openPanel('bag'); return; }
-  if (panel === 'bag') { const k = Object.keys(BAG_TABS)[['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code)]; if (k) { bagTab = k; sellSure = false; sfx('ui'); renderBag(); } return; }
+  if (panel === 'bag') { const k = Object.keys(BAG_TABS)[['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code)]; if (k) { goBagTab(k); sfx('ui'); renderBag(); } return; }
   const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code), grade = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
   if (panel === 'forge' && (e.code === 'KeyQ' || e.code === 'KeyE')) {
     if (striking) return;
