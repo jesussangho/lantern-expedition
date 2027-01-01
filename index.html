@@ -57,6 +57,7 @@
   #title, #pause { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; overflow: auto; padding: 40px 24px; } #title[hidden], #pause[hidden] { display: none; }
   #title .logo { margin-top: 11vh; animation: rise 1.8s both; } #title .logo p { color: #f0dfb8; font: 18px var(--title); letter-spacing: .3em; text-indent: .3em; margin-top: 10px; }
   #title nav { display: grid; gap: 11px; width: min(310px, 80vw); margin: auto 0 9vh; animation: rise 1.8s .5s both; } #title nav button { padding: 12px; font: bold 17px var(--title); letter-spacing: .12em; }
+  #title .hush { position: absolute; top: 18px; right: 18px; min-height: 44px; padding: 8px 14px; font-size: 13px; }
   #title nav .main, #pause .close { background: linear-gradient(#f9dc92, #c8912f 50%, #8a5a18); color: #221505; text-shadow: 0 1px 0 #ffeebb88; } #title nav span { display: block; font: 12px var(--title); letter-spacing: 0; margin-top: 4px; }
   @keyframes rise { from { opacity: 0; transform: translateY(26px); } }
   #pause { z-index: 8; background: #04050bb8; } body.touch #pause { padding: 14px 24px; } #pause section { width: min(430px, 100%); padding: 24px 30px 28px; margin: auto; } #pause h1 { font-size: 30px; } #pause h1::after { width: 220px; }

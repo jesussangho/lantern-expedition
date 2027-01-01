@@ -2,7 +2,7 @@
 // 소리: 파일 없이 그때그때 연주한다. 음악은 한 주제 선율을 장소마다 다른 음계·빠르기·악기로 바꿔 쓴다.
 
 const SOUND_KEY = 'lantern-sound';
-const volume = { music: .7, sfx: .8, shake: true, left: false, pad: 1 }; // left, pad: 터치의 왼손잡이와 단추 크기(0 작게, 1 보통, 2 크게)
+const volume = { music: .7, sfx: .8, shake: true, mute: false, left: false, pad: 1 }; // mute: 소리 전체 끄기. left, pad: 터치의 왼손잡이와 단추 크기(0 작게, 1 보통, 2 크게)
 try { Object.assign(volume, JSON.parse(localStorage.getItem(SOUND_KEY)) || {}); } catch { /* 기본값 사용 */ }
 const keepVolume = () => { try { localStorage.setItem(SOUND_KEY, JSON.stringify(volume)); } catch { /* 저장 불가 환경 */ } applyVolume(); };
 
@@ -27,6 +27,7 @@ function buildMix(ac) {
 }
 function applyVolume() {
   if (!mix) return;
+  if (volume.mute) audio.suspend(); else if (!document.hidden) audio.resume();
   mix.music.gain.setTargetAtTime(volume.music * .8, audio.currentTime, .05);
   mix.sfx.gain.setTargetAtTime(volume.sfx, audio.currentTime, .05);
 }
@@ -35,10 +36,12 @@ function wakeAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return;
   if (!audio) { audio = new AC(); mix = buildMix(audio); applyVolume(); }
-  if (audio.state === 'suspended' && !document.hidden) audio.resume();
+  if (audio.state !== 'running' && !document.hidden && !volume.mute) audio.resume(); // 아이폰은 전화가 오면 interrupted 가 된다
 }
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, wakeAudio, true);
-document.addEventListener('visibilitychange', () => { if (audio) document.hidden ? audio.suspend() : audio.resume(); });
+document.addEventListener('visibilitychange', () => { if (audio) document.hidden || volume.mute ? audio.suspend() : audio.resume(); });
+const muteText = () => volume.mute ? '꺼짐' : '켜짐';
+function toggleMute() { volume.mute = !volume.mute; keepVolume(); }
 
 // ── 악기. m: 믹서, out: 나갈 곳, t: 시각, f: 주파수, d: 길이, v: 세기 ──
 function tone(m, out, type, f, t, d, v, o = {}) {

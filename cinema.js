@@ -119,7 +119,7 @@ function showTitle() {
   titleEl.innerHTML = `<div class="logo"><small>THE LANTERN EXPEDITION</small><h1>등불 원정대</h1><p>불은 혼자 타지 않는다</p></div>
     <nav>${some ? `<button class="main" data-t="go">이어하기<span>${HEROES[save.party[0]].name} Lv.${save.heroes[save.party[0]].lv} · 되찾은 등불 ${save.cleared.filter(Boolean).length}/${REGIONS.length}</span></button>` : ''}
     <button class="${some ? '' : 'main'}" data-t="new">새로운 모험</button><button data-t="film">${some && save.cleared[5] ? '오프닝 다시 보기' : '오프닝 보기'}</button>
-    ${some && save.cleared[5] ? '<button data-t="end">엔딩 다시 보기</button>' : ''}<button data-t="set">설정</button></nav>`;
+    ${some && save.cleared[5] ? '<button data-t="end">엔딩 다시 보기</button>' : ''}<button data-t="set">설정</button></nav><button class="hush" data-t="mute">소리 ${muteText()}</button>`;
 }
 titleEl.addEventListener('click', e => {
   const act = e.target.closest('[data-t]')?.dataset.t;
@@ -133,6 +133,7 @@ titleEl.addEventListener('click', e => {
   if (act === 'film') playFilm(OPENING, showTitle);
   if (act === 'end') playFilm(ENDING, showTitle);
   if (act === 'set') openPause();
+  if (act === 'mute') { toggleMute(); e.target.textContent = `소리 ${muteText()}`; }
 });
 function drawBackdrop(dt) {
   backdrop += dt;
@@ -156,11 +157,11 @@ function openPause() {
   pauseEl.hidden = false;
   renderPause();
 }
-function closePause() { paused = false; pauseEl.hidden = true; keys.clear(); pressed.clear(); }
+function closePause() { const b = titleEl.querySelector('.hush'); if (b) b.textContent = `소리 ${muteText()}`; paused = false; pauseEl.hidden = true; keys.clear(); pressed.clear(); }
 function renderPause() {
   if (incoming) { pauseEl.innerHTML = compareView(); return; }
   const row = (k, label) => `<label>${label}<input type="range" min="0" max="100" value="${Math.round(volume[k] * 100)}" data-v="${k}"></label>`;
-  pauseEl.innerHTML = `<section><h1>${S || V ? '잠시 멈춤' : '설정'}</h1>${row('music', '음악')}${row('sfx', '효과음')}
+  pauseEl.innerHTML = `<section><h1>${S || V ? '잠시 멈춤' : '설정'}</h1><label>소리<button data-p="mute">${muteText()}</button></label>${row('music', '음악')}${row('sfx', '효과음')}
     <label>화면 흔들림<button data-p="shake">${volume.shake ? '켜짐' : '꺼짐'}</button></label>
     ${touchOn ? `<label>왼손잡이<button data-p="left">${volume.left ? '켜짐' : '꺼짐'}</button></label><label>단추 크기<button data-p="pad">${PAD_SIZES[volume.pad][0]}</button></label>` : ''}
     ${touchOn ? '<dl><dt>둥근 스틱</dt><dd>누른 채 밀어 이동</dd><dt>둥근 단추</dt><dd>공격 · 구르기 · 기술 · 필살기</dd><dt>위쪽 카드</dt><dd>영웅 바꾸기</dd></dl>' : `<dl><dt>WASD · 방향키</dt><dd>이동</dd><dt>J · 마우스</dt><dd>공격</dd><dt>K · L · I</dt><dd>기술 · 필살기</dd><dt>Space</dt><dd>구르기 · 대화</dd><dt>1 · 2 · 3</dt><dd>영웅 바꾸기</dd></dl>`}
@@ -170,7 +171,7 @@ function renderPause() {
     ${S?.camp ? '<button data-p="title">저장하고 제목 화면으로</button>' : ''}
     ${S ? `<button data-p="leave">${leaving ? (S.night ? '정말 돌아가기 — 끝없는 밤이 여기서 끝납니다' : '정말 돌아가기 — 켠 등불과 축복이 사라집니다') : '원정을 그만두고 마을로'}</button>` : V ? '<button data-p="title">제목 화면으로</button>' : ''}</section>`;
 }
-pauseEl.addEventListener('input', e => { const k = e.target.dataset.v; if (k) { volume[k] = e.target.value / 100; keepVolume(); } });
+pauseEl.addEventListener('input', e => { const k = e.target.dataset.v; if (k) { volume[k] = e.target.value / 100; volume.mute = false; keepVolume(); pauseEl.querySelector('[data-p="mute"]').textContent = muteText(); } }); // 막대를 움직이면 소리를 다시 켠다
 pauseEl.addEventListener('change', () => sfx('pick'));
 pauseEl.addEventListener('click', e => {
   const act = e.target.closest('[data-p]')?.dataset.p;
@@ -178,6 +179,7 @@ pauseEl.addEventListener('click', e => {
   sfx('ui');
   if (act === 'back') closePause();
   moveAct(act);
+  if (act === 'mute') { toggleMute(); renderPause(); }
   if (act === 'shake') { volume.shake = !volume.shake; keepVolume(); renderPause(); }
   if (act === 'left') { volume.left = !volume.left; keepVolume(); placePads(); renderPause(); }
   if (act === 'pad') { volume.pad = (volume.pad + 1) % PAD_SIZES.length; keepVolume(); placePads(); renderPause(); }
