@@ -235,7 +235,7 @@ function renderCamp() {
   const offer = !S && save?.offer; // 원정 중에 연 인벤토리에서는 새 동료를 묻지 않는다
   campEl.classList.toggle('pick', !save || !!offer);
   campEl.classList.toggle('kit', !!save && !offer && panel !== 'map');
-  campEl.classList.remove('split', 'deep', 'solo');
+  if (!campEl.classList.contains('kit')) campEl.classList.remove('split', 'deep', 'solo'); // 정비 창에서는 redraw 가 맞춘다. 여기서 풀면 숨긴 목록이 잠깐 펼쳐져 화면이 밀린다
   if (!save) {
     campEl.innerHTML = `<h1>첫 등불지기</h1><p>어둠이 덮인 땅에 첫발을 내디딜 한 사람을 고르세요. 동료는 모험하며 만납니다.</p>
       <div class="cards">${STARTERS.map(id => heroCard(id, 'start', `${HEROES[id].ranged ? '원거리' : '근접'} · ${HEROES[id].skills[0].name}`)).join('')}</div>`;
@@ -358,7 +358,7 @@ function renderKit() {
         ${swapping !== null ? `<div class="ask"><span><b>${HEROES[swapping].name}</b> — 누구와 교체할까요?</span><button data-act="cancel">취소</button></div>` : ''}
         <h2>대기 ${bench.length} <small>경험치를 절반 받습니다</small></h2>
         <div class="scroll" data-scroll="roster">${bench.map(memberRow).join('') || '<p>지역을 되찾으면 새 동료가 찾아옵니다.</p>'}</div></section>
-      <section class="hero">${backButton('<button data-act="step" data-id="-1">‹ 이전 동료</button><button data-act="step" data-id="1">다음 동료 ›</button>')}<div class="top">${portrait(detail)}<div><h3>${def.name} <em>Lv.${rec.lv}</em></h3>
+      <section class="hero">${backButton('<button data-act="step" data-id="-1" aria-label="이전 동료">‹ 이전</button><button data-act="step" data-id="1" aria-label="다음 동료">다음 ›</button>')}<div class="top">${portrait(detail)}<div><h3>${def.name} <em>Lv.${rec.lv}</em></h3>
           <div class="stats"><span>체력 <b>${st.max}</b></span><span>공격력 <b>${Math.round(st.atk)}</b></span>${extra}</div>
           <u><s ${rec.lv >= MAX_LEVEL ? 'class="starry" ' : ''}style="width:${(rec.lv >= MAX_LEVEL ? starBar() : rec.xp / xpNeed(rec.lv)) * 100}%"></s></u><small>${rec.lv >= MAX_LEVEL ? `최고 레벨 · 별빛 레벨 ${save.star.lv}` : `다음 레벨까지 ${Math.max(0, Math.ceil(xpNeed(rec.lv) - rec.xp))}`}</small></div></div>
         <nav class="four">${tabs.map(([k, label, badge]) => `<button data-act="tab" data-id="${k}" class="${tab === k ? 'on' : ''}">${label}${badge ? `<i>${badge}</i>` : ''}</button>`).join('')}</nav>

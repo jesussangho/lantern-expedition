@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#05060c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -165,7 +165,7 @@
     #camp.kit:has(.pay) { padding-bottom: 210px; } #camp.split:not(.deep) { padding-bottom: 34px !important; }
     .split:not(.deep) .cols > :last-child, .split.deep .cols > :first-child, .solo .cols > :first-child { display: none; }
     .split .cols > .list, .split .bagview > .hero, .split .smithy > .hero { margin-bottom: 0; }
-    .back { display: flex; gap: 8px; position: sticky; top: 0; z-index: 3; margin: 4px 0 8px; } .back button { padding: 8px 14px; white-space: nowrap; } .back button:nth-child(2) { margin-left: auto; }
+    .back { display: flex; gap: 8px; position: sticky; top: 0; z-index: 3; margin: 4px 0 8px; } .back button { padding: 8px 14px; white-space: nowrap; } /* 오른쪽 위는 붙박은 닫기 단추의 자리라 비운다 */
     .split .member .who::after { content: '›'; margin-left: auto; padding-right: 4px; color: var(--gold); font-size: 20px; }
     .anvil > .pay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; padding: 10px 22px calc(14px + env(safe-area-inset-bottom)); gap: 3px; background: #10131aF7; border-top: 1px solid #d6b06299; box-shadow: 0 -8px 20px #000a; }
     .pay > button { width: min(560px, 100%); margin: 4px auto 0 !important; } .pay .what { display: block; font: bold 16px var(--title); color: #ffe2a0; } .pay .what.down { font: 13px "Apple SD Gothic Neo", sans-serif; color: #ff9d8c; } .pay x-icon { display: none; }
@@ -185,6 +185,7 @@
     .pick .card { width: 100%; display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 12px; align-content: center; text-align: left; padding: 12px 14px 12px 8px; } .pick .card .face { grid-row: 1 / 4; width: 124px; margin: 0; align-self: center; } .pick .card b { font-size: 20px; } .card small { margin: 8px 0 0; }
   }
   @media (max-height: 480px) and (min-width: 561px) { #camp.pick { padding: 12px 20px; } .pick h1 { font-size: 24px; } .pick h1::after { display: none; } .pick > p { margin: 0; font-size: 13px; } .pick .cards { margin-top: 8px; flex-wrap: nowrap; } .pick .card { padding: 10px 12px 12px; } .pick .card .face { width: 104px; margin-bottom: 2px; } .pick .card b { font-size: 19px; } .card small { margin-top: 8px; } }
+  #camp { overflow-anchor: none; } body.touch :is(#title, #camp, #pause, #away, #autoask, #talk), body.touch :is(#title, #camp, #pause, #away, #autoask, #talk) :not(.member.front, .member.front *, input) { touch-action: pan-x pan-y; } /* 단추 사이를 빠르게 두 번 눌러도 화면이 확대되지 않게 */
   #title, #camp, #pause, #away, #autoask, #talk { user-select: none; -webkit-user-select: none; } #pause :is(input, textarea) { user-select: text; -webkit-user-select: text; } /* 빠르게 두 번 눌러도 글자가 잡히지 않게 */
   #camp, #pause { word-break: keep-all; } @media (max-width: 560px) { .bar { flex-wrap: wrap; } .bar b { flex-basis: 100%; } .bar button { flex: 1; margin-left: 0; white-space: nowrap; } .modes button { flex: 1; padding: 9px 4px; white-space: nowrap; } .modes span { display: none; } .picks button { flex-basis: 76px; } .slots { grid-template-columns: 1fr; } }
   /* 저장 옮기기 */
