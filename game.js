@@ -810,6 +810,7 @@ function update(dt) {
     return;
   }
   if (S.scene) { updateScene(dt); return; }
+  if (pressed.has('KeyB')) return openField();
   if (S.camp) return updateCamp(dt);
   if (S.dawnIn > 0 && (S.dawnIn -= dt) <= 0) return pitchFire();
   if (pressed.has('Escape')) { openPause(); return; }
@@ -1383,7 +1384,7 @@ function frame(now) {
   last = now;
   score();
   let state;
-  if (paused || !autoAskEl.hidden || !awayEl.hidden) { /* 뒤의 장면만 그대로 그린다 */ }
+  if (paused || !autoAskEl.hidden || !awayEl.hidden || inField()) { /* 뒤의 장면만 그대로 그린다 */ }
   else if (film) updateFilm(dt);
   else if (talking) { talkTick(dt); if (S) { S.time += dt; S.roomTime += dt; } else if (V) V.time += dt; // 대화 중에도 화면은 밝아지고 사람들은 숨을 쉰다
     if (pressed.has('Space') || pressed.has('Enter')) nextLine(); }
@@ -1396,7 +1397,7 @@ function frame(now) {
   }
   if (state !== 'frozen') pressed.clear();
   autoPick(dt);
-  padTick(); autoTick(); dozeTick(sec); awayTick();
+  padTick(); autoTick(); bagTick(); dozeTick(sec); awayTick();
   if (dozing) return; // 절전 중에는 그리지 않는다
   if (film) drawFilm(); else if (S) draw(); else if (V) drawTown(); else drawBackdrop(dt);
 }

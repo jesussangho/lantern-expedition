@@ -193,7 +193,8 @@
   #auto:not([data-lv="0"]) { opacity: 1; color: #241603; text-shadow: none; background: linear-gradient(#ffe39a, #c98a2c); border-color: #fff0a8; box-shadow: 0 0 14px #ffb03099; }
   #away { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; background: #04040ac0; word-break: keep-all; } #away[hidden] { display: none; } #away section { width: min(340px, 86vw); max-height: 92vh; overflow: auto; text-align: center; } #away h2 { margin: 0 0 6px; font: bold 22px var(--title); color: #ffe2a0; } #away p { margin: 6px 0; font-size: 13.5px; }
   #away ul { list-style: none; margin: 12px 0; padding: 0; line-height: 1.7; font-size: 14.5px; } #away .gold { color: #ffd56a; font-size: 20px; font-weight: bold; } #away button { width: 100%; min-height: 44px; }
-  #dozebtn { position: fixed; z-index: 3; padding: 0; font-size: 13px; opacity: .8; touch-action: manipulation; } #dozebtn[hidden] { display: none; } #pause .tally { margin: 2px 0 8px; font-size: 13px; color: #d8c08a; text-align: left; }
+  #doze .full { color: #e0b861; } @media (max-width: 860px) { .kit .bagview .hero > .scroll { max-height: 52vh !important; } }
+  #dozebtn, #bagbtn { position: fixed; z-index: 3; width: 44px; height: 44px; padding: 0; font-size: 13px; opacity: .8; touch-action: manipulation; } #dozebtn[hidden], #bagbtn[hidden] { display: none; } #pause .tally { margin: 2px 0 8px; font-size: 13px; color: #d8c08a; text-align: left; }
   #doze { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: #000; color: #8d8778; word-break: keep-all; touch-action: none; user-select: none; -webkit-user-select: none; } #doze[hidden] { display: none; }
   #doze section { background: none; border: 0; box-shadow: none; padding: 0; pointer-events: none; width: min(330px, 84vw); text-align: center; font-size: 14px; line-height: 1.5; opacity: .85; } #doze time { font-size: 30px; color: #b9b3a2; } #doze p { margin: 6px 0; } #doze .end { color: #e0b861; font-weight: bold; }
   #doze dl { display: flex; margin: 16px 0 12px; } #doze dl div { flex: 1; } #doze dt { font-size: 12px; } #doze dd { margin: 2px 0 0; font-size: 18px; font-weight: bold; color: #cfc8b4; white-space: nowrap; } #doze dd.gold { color: #e0b861; }
@@ -224,6 +225,7 @@
   <button data-n="talk" data-k="Space" class="round talk">대화</button><button data-n="bag" data-k="KeyB" class="bag">인벤토리</button><button data-n="again" data-k="KeyR" class="end again">등불에서 다시</button><button data-n="home" data-k="Enter" class="end home">마을로</button>
 </div>
 <button id="auto" tabindex="-1" hidden>오토</button>
+<button id="bagbtn" tabindex="-1" hidden>가방</button>
 <button id="dozebtn" tabindex="-1" hidden>절전</button>
 <div id="autoask" hidden></div>
 <div id="away" hidden></div>

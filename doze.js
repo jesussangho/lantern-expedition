@@ -4,7 +4,7 @@
 // 웹 게임이라 기기의 화면이 꺼지거나 다른 앱으로 가면 함께 멈춘다. 그래서 화면은 켜 둔다.
 const TALLY_KEY = 'lantern-auto-log', DOZE_LIST = 5;
 const dozeEl = document.getElementById('doze'), dozeBtn = document.getElementById('dozebtn');
-const newTally = () => ({ t: 0, gold: 0, runs: 0, wins: 0, items: {}, mats: {}, tools: {}, recent: [] });
+const newTally = () => ({ t: 0, gold: 0, runs: 0, wins: 0, items: {}, melted: {}, mats: {}, tools: {}, recent: [] });
 let tally = (() => { try { return { ...newTally(), ...JSON.parse(keep.get(TALLY_KEY)) }; } catch { return newTally(); } })();
 let dozing = false, purse = null, tallyKept = 0, dozeDrawn = 0, dozeTap = 0, dozeWake = false;
 const startTally = () => { tally = newTally(); purse = null; keepTally(); };
@@ -14,9 +14,10 @@ function tallyItem(it) { // addItem 이 부른다
   tally.items[it.rarity] = (tally.items[it.rarity] || 0) + 1;
   tally.recent = [{ name: itemName(it), rarity: it.rarity }, ...tally.recent].slice(0, DOZE_LIST);
 }
+function tallyMelt(it) { if (autoOn()) tally.melted[it.rarity] = (tally.melted[it.rarity] || 0) + 1; } // 가방이 넘쳐 분해된 것
 // 프레임마다: 지난번과 달라진 만큼 더한다. 골드는 쓰거나 빼앗긴 것을 뺀 값이다
 function tallyTick(sec) {
-  if (!S || !autoLv || paused || !save) { purse = null; return; }
+  if (!S || !autoLv || paused || !save || !campEl.hidden) { purse = null; return; }
   const now = { run: S, gold: save.gold, mats: { ...save.mats }, tools: { ...save.tools } };
   if (purse) {
     tally.gold += now.gold - purse.gold;
@@ -34,14 +35,15 @@ const tallyLine = () => tally.t < 1 ? '' : `지난 오토: ${spanText(tally.t)} 
 
 function dozeView() {
   const chip = (name, n, color) => `<span style="color:${color}">${name} ${n}</span>`, over = S?.over;
-  const gear = Object.keys(tally.items).sort((a, b) => b - a).map(r => chip(RARITY[r].name, tally.items[r], RARITY[r].color)).join('');
+  const chips = o => Object.keys(o).sort((a, b) => b - a).map(r => chip(RARITY[r].name, o[r], RARITY[r].color)).join(''), melted = chips(tally.melted), count = save ? bagCount() : 0;
   const stuff = [['mats', MATS], ['tools', TOOLS]].flatMap(([kind, all]) => Object.entries(tally[kind]).filter(([k]) => all[k]).map(([k, n]) => chip(all[k].name, n, all[k].color))).join('');
   const where = !S ? '' : over ? `<p class="end">${S.region.name} · ${over.won ? '정복했습니다' : '쓰러졌습니다'}<br>${againText() || '오토가 멈췄습니다'}</p>` : `<p>${S.night ? `끝없는 밤 ${S.night.n}번째 · ` : ''}${S.region.name} · ${AUTO_NAMES[autoLv]}</p>`;
   return `<time>${new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })}</time>${where}
     <dl><div><dt>플레이</dt><dd>${spanText(tally.t)}</dd></div><div><dt>번 골드</dt><dd class="gold">${signed(tally.gold)}</dd></div><div><dt>얻은 장비</dt><dd>${itemTotal()}개</dd></div></dl>
     ${tally.runs > 1 ? `<p>끝낸 원정 ${tally.runs}번 · 정복 ${tally.wins}번</p>` : ''}
-    ${gear ? `<p class="chips">${gear}</p>` : ''}${stuff ? `<p class="chips small">${stuff}</p>` : ''}
+    ${itemTotal() ? `<p class="chips">${chips(tally.items)}</p>` : ''}${stuff ? `<p class="chips small">${stuff}</p>` : ''}
     ${tally.recent.length ? `<ul>${tally.recent.map(i => `<li style="color:${RARITY[i.rarity].color}">${i.name}</li>`).join('')}</ul>` : ''}
+    <p class="chips small"><span${count >= BAG_LIMIT ? ' class="full"' : ''}>가방 ${count} / ${BAG_LIMIT}</span>${melted ? `<span>넘쳐서 분해:</span>${melted}` : ''}</p>
     <small>${dozeTap ? '한 번 더 누르면 깨어납니다' : '두 번 누르면 깨어납니다'}</small>`;
 }
 function renderDoze() {
@@ -60,7 +62,7 @@ function dozeTick(sec) {
   tallyTick(sec);
   const show = autoOn() && touchOn && !autoEl.hidden && !S.choice && !S.camp && !dozing;
   if (dozeBtn.hidden === show) dozeBtn.hidden = !show;
-  if (show) Object.assign(dozeBtn.style, { left: autoEl.style.left, top: parseFloat(autoEl.style.top) + 46 + 'px', width: '44px', height: '44px' });
+  if (show) Object.assign(dozeBtn.style, { left: autoEl.style.left, top: parseFloat(autoEl.style.top) + (innerWidth >= innerHeight ? 46 : 104) + 'px' });
   if (!dozing) return;
   if (!S) return setDoze(false);
   if (dozeTap && performance.now() - dozeTap > 1500) { dozeTap = 0; dozeDrawn = 0; }

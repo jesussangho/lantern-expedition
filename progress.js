@@ -130,12 +130,13 @@ const ownerOf = itemId => Object.keys(save.heroes).find(id => Object.values(save
 function addItem(it) {
   tallyItem(it);
   save.items.push(it);
-  // 가방이 넘치면 안 쓰는 것 중 가장 약한 것을 분해한다. 강화한 것, 희귀 이상은 나중에, 잠근 것은 건드리지 않는다
+  // 가방이 넘치면 안 쓰는 것 중 가장 약한 것을 분해한다. 희귀는 나중에. 전설 이상, 강화한 것, 잠근 것은 한도를 넘어도 남긴다
   while (bagCount() > BAG_LIMIT) {
-    const worst = sellable().sort((a, b) => (a.rarity >= RARE) - (b.rarity >= RARE) || !!a.plus - !!b.plus || itemScore(a) - itemScore(b))[0];
+    const worst = sellable().filter(i => i.rarity < LEGEND && !i.plus).sort((a, b) => (a.rarity >= RARE) - (b.rarity >= RARE) || itemScore(a) - itemScore(b))[0];
     if (!worst) break;
     save.mats.parts += salvageOf(worst);
     save.items.splice(save.items.indexOf(worst), 1);
+    tallyMelt(worst);
   }
   persist();
 }
@@ -210,14 +211,15 @@ function openPanel(which) {
 }
 const closeButton = '<button class="close" data-act="close"><span class="long">마을로 돌아가기 (Esc)</span><span class="short">닫기</span></button>';
 function renderCamp() {
-  campEl.classList.toggle('pick', !save || !!save.offer);
-  campEl.classList.toggle('kit', !!save && !save.offer && panel !== 'map');
+  const offer = !S && save?.offer; // 원정 중에 연 인벤토리에서는 새 동료를 묻지 않는다
+  campEl.classList.toggle('pick', !save || !!offer);
+  campEl.classList.toggle('kit', !!save && !offer && panel !== 'map');
   if (!save) {
     campEl.innerHTML = `<h1>첫 등불지기</h1><p>어둠이 덮인 땅에 첫발을 내디딜 한 사람을 고르세요. 동료는 모험하며 만납니다.</p>
       <div class="cards">${STARTERS.map(id => heroCard(id, 'start', `${HEROES[id].ranged ? '원거리' : '근접'} · ${HEROES[id].skills[0].name}`)).join('')}</div>`;
     return paintFaces();
   }
-  if (save.offer) {
+  if (offer) {
     campEl.innerHTML = `<h1>새로운 동료</h1><p>지역을 되찾자 세 사람이 찾아왔습니다. 한 명을 원정대에 들입니다.</p>
       <div class="cards">${save.offer.map(id => heroCard(id, 'recruit', HEROES[id].skills.map(s => s.name).join(' / '))).join('')}</div>`;
     return paintFaces();
@@ -498,7 +500,7 @@ campEl.addEventListener('click', e => {
   if (act !== 'forge' && act !== 'trait') sfx(act === 'recruit' || act === 'start' ? 'bless' : 'ui');
   if (act === 'start') { newSave(id); enterTown(); talk([['bard', '어서 오게, 여행자. 촌장님이 우물 위쪽에서 기다리신다네.']]); return; }
   else if (act === 'recruit') recruit(id);
-  else if (act === 'close') { enterTown(); return; }
+  else if (act === 'close') { leavePanel(); return; }
   else if (act === 'forge') { strike(save.items.find(i => i.id === id)); return; }
   else if (craftAct(act, b.dataset.id)) { if (striking) return; } // craft.js 에서 처리했다. 연출 중에는 화면을 다시 그리지 않는다
   else if (act === 'view') detail = id;
@@ -542,14 +544,14 @@ campEl.addEventListener('click', e => {
   renderCamp();
 });
 addEventListener('keydown', e => {
-  if (campEl.hidden || !save || save.offer) return;
+  if (campEl.hidden || !save || (save.offer && !S)) return;
   if (e.code === 'Escape') {
     e.stopImmediatePropagation();
-    if (swapping !== null) { swapping = null; renderCamp(); } else enterTown();
+    if (swapping !== null) { swapping = null; renderCamp(); } else leavePanel();
     return;
   }
   if (panel === 'map' || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (e.code === 'KeyB') { if (e.repeat || striking) return; sfx('ui'); if (panel === 'bag') enterTown(); else openPanel('bag'); return; }
+  if (e.code === 'KeyB') { if (e.repeat || striking) return; sfx('ui'); if (panel === 'bag') leavePanel(); else openPanel('bag'); return; }
   if (panel === 'bag') { const k = Object.keys(BAG_TABS)[['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(e.code)]; if (k) { bagTab = k; sellSure = false; sfx('ui'); renderBag(); } return; }
   const n = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code), grade = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
   if (panel === 'forge' && (e.code === 'KeyQ' || e.code === 'KeyE')) {

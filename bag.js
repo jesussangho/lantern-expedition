@@ -7,7 +7,7 @@ const TOOLS = {
   ward: { name: '수호석', color: '#8fd0ff', desc: '강화에 실패해도 장비가 부서지지 않는다. 강화 수치도 그대로 남는다.', cost: '실패를 막아 냈을 때만 하나를 쓴다.' },
 };
 const LUCK_BONUS = .1;
-const BAG_LIMIT = 24;           // 아무도 끼지 않은 장비의 한도
+const BAG_LIMIT = 200;          // 아무도 끼지 않은 장비의 한도
 const DROP_LUCK = .4, DROP_WARD = .12; // 수호자가 떨어뜨릴 확률
 const chosen = { luck: false, ward: false }; // 이번 강화에 쓰기로 켜 둔 것
 const usingTool = k => chosen[k] && save.tools[k] > 0;
@@ -36,6 +36,35 @@ const BAG_TABS = { tools: '재료', weapon: '무기', armor: '갑옷', charm: '�
 let bagTab = 'tools', bagItem = null;
 const bagCount = () => save.items.filter(i => ownerOf(i.id) === undefined).length;
 const bagButton = '<button class="tobag" data-act="bag">인벤토리<span class="long"> (B)</span></button>';
+
+// ── 원정 중의 인벤토리 ──
+// 여는 동안 싸움은 멈춘다. 닫으면 바꿔 낀 장비가 곧바로 몸에 반영된다
+const bagBtn = document.getElementById('bagbtn');
+const inField = () => !!S && !campEl.hidden;
+function openField() {
+  if (!S || S.over || S.scene || film || talking || asking || paused || !campEl.hidden) return;
+  releasePads(); sfx('ui'); openPanel('bag');
+}
+function closeField() {
+  campEl.hidden = true; releasePads(); keys.clear(); pressed.clear();
+  for (const h of S.party) {
+    const st = statsOf(h.id), part = h.hp / h.max; // 체력은 남은 비율을 지킨다
+    Object.assign(h, { max: st.max, atk: st.atk, gear: st.gear, mods: { ...st.mods } });
+    for (const k in S.tale.mods) h.mods[k] = (h.mods[k] || 0) + S.tale.mods[k];
+    if (h.hp > 0) h.hp = Math.max(1, h.max * part);
+  }
+  persist();
+}
+const leavePanel = () => S ? closeField() : enterTown();
+function bagTick() { // 전투 화면의 "가방" 단추. 오토 단추 곁에 둔다
+  const show = touchOn && !!S && !autoEl.hidden && !S.choice && !S.camp;
+  if (bagBtn.hidden === show) bagBtn.hidden = !show;
+  if (!show) return;
+  const wide = innerWidth >= innerHeight, { left, top } = autoEl.style;
+  Object.assign(bagBtn.style, { left: wide ? parseFloat(left) - 48 + 'px' : left, top: parseFloat(top) + 46 + 'px' });
+}
+bagBtn.addEventListener('pointerdown', e => e.preventDefault());
+bagBtn.addEventListener('click', openField);
 
 // ── 판매 ──
 const PRICE_BASE = 10, PRICE_LEVEL = 2, REFUND = .3; // 기본값, 장비 레벨당, 강화에 쓴 골드 중 돌려받는 비율
@@ -104,10 +133,10 @@ function renderBag() {
   const cards = list.map(i => `<button class="item${i === it ? ' on' : ''}${shine(i.plus)}" data-act="look" data-id="${i.id}" style="border-left-color:${RARITY[i.rarity].color}">
     ${gearIcon(i)}<b style="color:${RARITY[i.rarity].color}">${itemName(i)}${i.lock ? '<small class="locked">잠김</small>' : ''}${ownerOf(i.id) !== undefined ? `<small>${HEROES[ownerOf(i.id)].name} 착용 중</small>` : ''}</b><span>${itemText(i)}</span>${uniqueLine(i)}</button>`).join('');
   const count = bagCount();
-  redraw(`<header><h1>인벤토리</h1><span class="gold">보유 <b>${save.gold.toLocaleString()}</b> 골드</span><span><kbd>1</kbd>~<kbd>5</kbd> 탭</span>${closeButton}</header>
-    <div class="cols smithy"><section class="hero"><nav class="five">${Object.entries(BAG_TABS).map(([k, label]) => `<button data-act="btab" data-id="${k}" class="${bagTab === k ? 'on' : ''}">${label}</button>`).join('')}</nav>
+  redraw(`<header><h1>인벤토리</h1><span class="gold">보유 <b>${save.gold.toLocaleString()}</b> 골드</span><span><kbd>1</kbd>~<kbd>5</kbd> 탭</span>${S ? '<button class="close" data-act="close">원정으로</button>' : closeButton}</header>
+    <div class="cols smithy bagview"><section class="hero"><nav class="five">${Object.entries(BAG_TABS).map(([k, label]) => `<button data-act="btab" data-id="${k}" class="${bagTab === k ? 'on' : ''}">${label}</button>`).join('')}</nav>
         ${bagTab === 'sell' ? pickList('팔', i => `${sellPrice(i).toLocaleString()} 골드`) : `<div class="scroll" data-scroll="inv-${bagTab}">${bagTab === 'tools' ? bagTools() : cards ? `<div class="bag">${cards}</div>` : `<p>아직 얻은 ${SLOTS[bagTab]} 장비가 없습니다.</p>`}</div>`}
-        <div class="bar"><b class="${count >= BAG_LIMIT ? 'down' : ''}">가방 ${count} / ${BAG_LIMIT}</b><span>넘치면 약한 장비부터 저절로 분해됩니다</span></div></section>
+        <div class="bar"><b class="${count >= BAG_LIMIT ? 'down' : ''}">가방 ${count} / ${BAG_LIMIT}</b><span>넘치면 희귀 이하에서 약한 것부터 분해됩니다 · 전설 이상은 남깁니다</span></div></section>
       <section class="anvil">${bagTab === 'sell' ? sellPane() : bagTab === 'tools' ? `<h2>제작 재료를 얻는 곳</h2><dl><dt>보통 적</dt><dd>${MAT_DROP.foe * 100}%로 1개</dd><dt>정예</dt><dd>${MAT_DROP.elite}개</dd><dt>숨은 방의 보물 상자</dt><dd>${MAT_DROP.chest}개</dd><dt>수호자와 드래곤</dt><dd>${MAT_DROP.chief}개 · 전리품 ${MAT_DROP.trophy}개</dd>${nightOpen() ? `<dt>끝없는 밤을 넘길 때마다</dt><dd>밤이슬 ${DEW.night}개</dd><dt>끝없는 밤 세 번째마다</dt><dd>밤이슬 ${DEW.third}개 더</dd>` : ''}</dl><h2>강화 재료를 얻는 곳</h2><dl><dt>수호자를 쓰러뜨리면</dt><dd>행운석 ${Math.round(DROP_LUCK * 100)}% · 수호석 ${Math.round(DROP_WARD * 100)}%</dd><dt>지역을 처음 되찾으면</dt><dd>수호석 1개</dd>${nightOpen() ? '<dt>끝없는 밤을 넘길 때마다</dt><dd>행운석 1개</dd><dt>끝없는 밤 세 번째마다</dt><dd>수호석 1개</dd><dt>6번째 밤을 처음 넘기면</dt><dd>수호석 2개 더</dd><dt>12번째 밤을 처음 넘기면</dt><dd>수호석 4개 더</dd>' : ''}</dl>` : it ? bagDetail(it) : '<p>보여 줄 장비가 없습니다.</p>'}</section></div>`);
   if (it) bagItem = it.id;
 }

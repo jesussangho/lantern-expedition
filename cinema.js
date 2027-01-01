@@ -169,6 +169,7 @@ function renderPause() {
     ${touchOn ? '<dl><dt>둥근 스틱</dt><dd>누른 채 밀어 이동</dd><dt>둥근 단추</dt><dd>공격 · 구르기 · 기술 · 필살기</dd><dt>위쪽 카드</dt><dd>영웅 바꾸기</dd><dt>위쪽 오토</dt><dd>대신 싸우기 · 두 배 빠르게</dd></dl>' : `<dl><dt>WASD · 방향키</dt><dd>이동</dd><dt>J · 마우스</dt><dd>공격</dd><dt>K · L · I</dt><dd>기술 · 필살기</dd><dt>Space</dt><dd>구르기 · 대화</dd><dt>1 · 2 · 3</dt><dd>영웅 바꾸기</dd><dt>O</dt><dd>오토 · 두 배 빠르게</dd></dl>`}
     ${S?.boon.length ? `<dl>${S.boon.map(boonOf).map(b => `<dt>${b.name}</dt><dd>${b.desc.join(' ')}${resonant(b.id) ? ` · 공명: ${b.echo}` : ''}</dd>`).join('')}</dl>` : ''}
     ${S ? '' : moveView()}
+    ${S && !S.over ? `<button data-p="bag">인벤토리${touchOn ? '' : ' (B)'}</button>` : ''}
     <button class="close" data-p="back">${S || V ? '계속하기' : '닫기'}</button>
     ${S?.camp ? '<button data-p="title">저장하고 제목 화면으로</button>' : ''}
     ${S ? `<button data-p="leave">${leaving ? (S.night ? '정말 돌아가기 — 끝없는 밤이 여기서 끝납니다' : '정말 돌아가기 — 켠 등불과 축복이 사라집니다') : '원정을 그만두고 마을로'}</button>` : V ? '<button data-p="title">제목 화면으로</button>' : ''}</section>`;
@@ -183,6 +184,7 @@ pauseEl.addEventListener('click', e => {
   moveAct(act);
   if (act === 'mute') { toggleMute(); renderPause(); }
   if (act === 'shake') { volume.shake = !volume.shake; keepVolume(); renderPause(); }
+  if (act === 'bag') { closePause(); openField(); }
   if (act === 'again') { setAgain(); renderPause(); }
   if (act === 'autofor') { setAutoFor(autoFor === 'gold' ? 'gear' : 'gold'); renderPause(); }
   if (act === 'left') { volume.left = !volume.left; keepVolume(); placePads(); renderPause(); }
