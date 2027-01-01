@@ -1016,7 +1016,7 @@ function bar(x, y, w, ratio, color, h = 5) {
 }
 function drawLampUi() { // 등불 위의 진행 표시
   if (!['hold', 'boss'].includes(S.task?.kind) || S.room === 'side' || isLit() || Math.abs(spot('lamp').x - S.camx - worldW() / 2) > worldW() / 2 + 20 || Math.abs(spot('lamp').y - 60 - S.camy - worldH() / 2) > worldH() / 2 + 60) return;
-  const x = clamp(spot('lamp').x, S.camx + 115, S.camx + worldW() - 115), y = Math.max(spot('lamp').y, S.camy + (narrow() ? 300 : 190) + (S.mid?.hp > 0 ? 160 : 110)); // 위쪽 UI 밑으로 가려지지 않게
+  const x = clamp(spot('lamp').x, S.camx + 115, S.camx + worldW() - 115), y = Math.max(spot('lamp').y, S.camy + (stacked() ? 395 : narrow() ? 300 : 190) + (S.mid?.hp > 0 ? 160 : 110)); // 위쪽 UI 밑으로 가려지지 않게
   gauge(x - 48, y - 152, 96, 8, S.progress / LIGHT_TIME, GOLDC);
   hint(S.mid?.hp > 0 ? '수호자를 먼저 쓰러뜨리세요' : S.progress > 0 ? '등불을 켜는 중' : '원 안에 서서 등불 켜기', x, y - 164, 12);
 }

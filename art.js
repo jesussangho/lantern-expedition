@@ -31,10 +31,10 @@ function hud(fn, fit = hudFit()) { // 정보판을 그리는 동안만 논리 �
 }
 const worldW = () => VW / Z, worldH = () => VH / Z;
 // 터치 화면에서는 맵 가장자리에 서도 단추나 스틱 밑으로 숨지 않게, 단추가 차지하는 만큼 맵 밖까지 더 보여 준다
-// 세로는 아래쪽, 가로는 좌우에 여유를 둔다
+// 세로는 위아래, 가로는 좌우에 여유를 둔다. 싸움에서는 위쪽 단추(멈춤·오토·가방·절전)도 비켜야 한다
 function camAt(x, y) {
   const k = unit() / Z, [l, r] = touchOn && !stacked() ? padSides() : [0, 0];
-  return [clamp(x - worldW() / 2, -l * k, MAP_W - worldW() + r * k), clamp(y - worldH() / 2, 0, MAP_H - worldH() + (stacked() ? padHigh() * k : 0))];
+  return [clamp(x - worldW() / 2, -l * k, MAP_W - worldW() + r * k), clamp(y - worldH() / 2, stacked() && !V ? -150 * k : 0, MAP_H - worldH() + (stacked() ? padHigh() * k : 0))];
 }
 
 function resize() {

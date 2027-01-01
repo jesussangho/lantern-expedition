@@ -158,7 +158,34 @@
   .item > x-icon, .slot > x-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); } .kit .item:has(> x-icon), .kit .slot:has(> x-icon) { position: relative; padding-left: 65px; min-height: 66px; }
   .lost > x-icon { width: 76px; height: 76px; margin: 0 auto 8px; } .anvil .name:has(> x-icon) { position: relative; text-align: left; padding-left: 92px; min-height: 84px; } .anvil .name:has(> x-icon) .pips { margin-left: 0; } .name > x-icon { position: absolute; left: 4px; top: 50%; width: 74px; height: 74px; transform: translateY(-50%); } .picks x-icon, .needs x-icon, .tools x-icon { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin-right: 7px; }
   @media (prefers-reduced-motion: reduce) { .struck .name, .hammer .name, .broke, .name.shine h3 { animation: none; } }
-  @media (max-width: 860px) { #camp.kit { overflow: auto; padding: 26px 20px; } .kit header { flex-wrap: wrap; justify-content: space-between; } .kit header > span:not(.gold) { display: none; } .kit header .gold { order: 3; margin-left: 0; } .kit .smithy .hero > .scroll { max-height: 40vh; overflow: auto; } #camp.kit > .cols { flex: none; display: block; } .kit section { margin-bottom: 16px; } .kit section > .scroll { flex: none; overflow: visible; margin: 0; } .kit .list > .scroll { max-height: 236px; overflow: auto; } }
+  .back, .what { display: none; }
+  @media (max-width: 860px), (max-height: 480px) { #camp.kit { overflow: auto; padding: 26px 20px; } .kit header { flex-wrap: wrap; justify-content: space-between; } .kit header > span:not(.gold) { display: none; } .kit header .gold { order: 3; margin-left: 0; } #camp.kit > .cols { flex: none; display: block; } .kit section { margin-bottom: 16px; } .kit section > .scroll { flex: none; overflow: visible; margin: 0; } }
+  /* 좁은 화면: 안쪽 스크롤 없이 한 번에 하나씩. 누를 단추는 아래에 붙박아 둔다 */
+  @media (max-width: 860px), (max-height: 480px) {
+    #camp.kit:has(.pay) { padding-bottom: 210px; } #camp.split:not(.deep) { padding-bottom: 34px !important; }
+    .split:not(.deep) .cols > :last-child, .split.deep .cols > :first-child, .solo .cols > :first-child { display: none; }
+    .split .cols > .list, .split .bagview > .hero, .split .smithy > .hero { margin-bottom: 0; }
+    .back { display: flex; gap: 8px; position: sticky; top: 0; z-index: 3; margin: 4px 0 8px; } .back button { padding: 8px 14px; white-space: nowrap; } .back button:nth-child(2) { margin-left: auto; }
+    .split .member .who::after { content: '›'; margin-left: auto; padding-right: 4px; color: var(--gold); font-size: 20px; }
+    .anvil > .pay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; padding: 10px 22px calc(14px + env(safe-area-inset-bottom)); gap: 3px; background: #10131aF7; border-top: 1px solid #d6b06299; box-shadow: 0 -8px 20px #000a; }
+    .pay > button { width: min(560px, 100%); margin: 4px auto 0 !important; } .pay .what { display: block; font: bold 16px var(--title); color: #ffe2a0; } .pay .what.down { font: 13px "Apple SD Gothic Neo", sans-serif; color: #ff9d8c; } .pay x-icon { display: none; }
+    .anvil.sum { padding: 0; margin: 0; border: 0; background: none; box-shadow: none; } .anvil.sum > :not(.pay) { display: none; }
+    .anvil.broke { animation: none; } .anvil.broke > .name { animation: broke .5s; } /* 모루가 흔들리면 붙박은 단추도 움직인다 */
+    .atlas { gap: 9px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); } #camp:not(.kit):not(.pick) { padding: 24px 20px 30px; } #camp:not(.kit):not(.pick) > h1 { font-size: 28px; } #camp:not(.kit):not(.pick) > p { font-size: 12.5px; margin: 2px 0 10px; }
+    .atlas .region, .atlas .region.night { display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 13px; align-content: center; align-items: center; gap: 0 13px; min-height: 80px; padding: 7px 10px 7px 7px; text-align: left; }
+    .atlas .region.night > div { grid-row: 1 / 4; grid-column: 2; }
+    .atlas .region img, .atlas .region.night img { grid-row: 1 / 4; width: 104px; height: 66px; } .atlas .region i { margin: 0; text-indent: 0; line-height: 1.1; } .atlas .region b { font-size: 18px; padding: 0; } .atlas .region span { margin: 1px 0 0; font-size: 12px; } .atlas .region.done::after { top: 8px; right: 8px; font-size: 12px; padding: 2px 8px; }
+  }
+  @media (max-height: 480px) { /* 가로 휴대폰: 아래 띠를 낮게, 단추는 오른쪽에 */
+    #camp.kit:has(.pay) { padding-bottom: 130px; } .anvil > .pay { grid-template-columns: minmax(0, 1fr) 260px; grid-auto-flow: row dense; gap: 1px 18px; padding: 6px 26px 10px; align-items: center; text-align: left; font-size: 12.5px; } .anvil > .pay > span { grid-column: 1; } .anvil > .pay > button { grid-column: 2; width: 100%; } .anvil > .pay > button:only-of-type { grid-row: 1 / 7; }
+    .anvil > .pay .odds b { font-size: 17px; } .anvil > .pay:not(:has(> span)) { display: flex; } .anvil > .pay:not(:has(> span)) > button { flex: 1; padding: 10px 6px; font-size: 14px; }
+  }
+  @media (max-width: 560px) { /* 동료 고르기: 세 사람을 한 화면에서 견준다 */
+    #camp.pick { padding: 20px 16px; } .pick h1 { font-size: 28px; } .pick > p { margin: 2px 0 4px; font-size: 13px; } .pick .cards { gap: 12px; margin-top: 8px; width: 100%; }
+    .pick .card { width: 100%; display: grid; grid-template-columns: 124px minmax(0, 1fr); column-gap: 12px; align-content: center; text-align: left; padding: 12px 14px 12px 8px; } .pick .card .face { grid-row: 1 / 4; width: 124px; margin: 0; align-self: center; } .pick .card b { font-size: 20px; } .card small { margin: 8px 0 0; }
+  }
+  @media (max-height: 480px) and (min-width: 561px) { #camp.pick { padding: 12px 20px; } .pick h1 { font-size: 24px; } .pick h1::after { display: none; } .pick > p { margin: 0; font-size: 13px; } .pick .cards { margin-top: 8px; flex-wrap: nowrap; } .pick .card { padding: 10px 12px 12px; } .pick .card .face { width: 104px; margin-bottom: 2px; } .pick .card b { font-size: 19px; } .card small { margin-top: 8px; } }
+  #title, #camp, #pause, #away, #autoask, #talk { user-select: none; -webkit-user-select: none; } #pause :is(input, textarea) { user-select: text; -webkit-user-select: text; } /* 빠르게 두 번 눌러도 글자가 잡히지 않게 */
   #camp, #pause { word-break: keep-all; } @media (max-width: 560px) { .bar { flex-wrap: wrap; } .bar b { flex-basis: 100%; } .bar button { flex: 1; margin-left: 0; white-space: nowrap; } .modes button { flex: 1; padding: 9px 4px; white-space: nowrap; } .modes span { display: none; } .picks button { flex-basis: 76px; } .slots { grid-template-columns: 1fr; } }
   /* 저장 옮기기 */
   #pause .move { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #d6b06244; } .move button { flex: 1 1 40%; padding: 10px 8px; } #pause .note { font-size: 12.5px; margin: 8px 0 0; } #pause .note:empty { display: none; } #pause .warn { color: #ffb08a; margin: 10px 0 0; }
@@ -193,7 +220,7 @@
   #auto:not([data-lv="0"]) { opacity: 1; color: #241603; text-shadow: none; background: linear-gradient(#ffe39a, #c98a2c); border-color: #fff0a8; box-shadow: 0 0 14px #ffb03099; }
   #away { position: fixed; inset: 0; z-index: 7; display: grid; place-items: center; background: #04040ac0; word-break: keep-all; } #away[hidden] { display: none; } #away section { width: min(340px, 86vw); max-height: 92vh; overflow: auto; text-align: center; } #away h2 { margin: 0 0 6px; font: bold 22px var(--title); color: #ffe2a0; } #away p { margin: 6px 0; font-size: 13.5px; }
   #away ul { list-style: none; margin: 12px 0; padding: 0; line-height: 1.7; font-size: 14.5px; } #away .gold { color: #ffd56a; font-size: 20px; font-weight: bold; } #away button { width: 100%; min-height: 44px; }
-  #doze .full { color: #e0b861; } @media (max-width: 860px) { .kit .bagview .hero > .scroll { max-height: 52vh !important; } }
+  #doze .full { color: #e0b861; }
   #dozebtn, #bagbtn { position: fixed; z-index: 3; width: 44px; height: 44px; padding: 0; font-size: 13px; opacity: .8; touch-action: manipulation; } #dozebtn[hidden], #bagbtn[hidden] { display: none; } #pause .tally { margin: 2px 0 8px; font-size: 13px; color: #d8c08a; text-align: left; }
   #doze { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: #000; color: #8d8778; word-break: keep-all; touch-action: none; user-select: none; -webkit-user-select: none; } #doze[hidden] { display: none; }
   #doze section { background: none; border: 0; box-shadow: none; padding: 0; pointer-events: none; width: min(330px, 84vw); text-align: center; font-size: 14px; line-height: 1.5; opacity: .85; } #doze time { font-size: 30px; color: #b9b3a2; } #doze p { margin: 6px 0; } #doze .end { color: #e0b861; font-weight: bold; }

@@ -34,9 +34,11 @@ const nextRegion = () => { const i = REGIONS.findIndex((_, n) => !save.cleared[n
 // 터치: 사람이나 장소를 누르면 걸어가서 말을 건다
 function tapTown(e) {
   if (!V || padNow() !== 'town') return;
+  const walkTo = s => { V.goal = s; V.stall = 0; V.turn = null; sfx('ui'); }, off = (V.signs || []).map(g => ({ ...g, dx: Math.abs(g.x - e.clientX * unit()), dy: Math.abs(g.y - e.clientY * unit()) })).filter(g => g.dx < 130 && g.dy < 46).sort((a, b) => a.dy - b.dy)[0];
+  if (off) return walkTo(off.s); // 화면 밖을 가리키는 안내
   const x = e.clientX * unit() / Z + V.camx, y = e.clientY * unit() / Z + V.camy, wide = s => PEOPLE[s.id] ? 60 : 140;
   const s = SPOTS.filter(s => Math.abs(s.x - x) < wide(s) && y > s.y - 135 && y < s.y + 55).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
-  if (s) { V.goal = s; V.stall = 0; V.turn = null; sfx('ui'); }
+  if (s) walkTo(s);
 }
 const toast = text => { V.toast = { text, t: 2.6 }; };
 
@@ -182,6 +184,8 @@ function drawTown() {
     } });
   });
   things.sort((a, b) => a.y - b.y).forEach(u => u.draw());
+  const lead = save.party[0]; // 앞장선 영웅이 우물 뒤로 가면 비쳐 보인다
+  if (FRONTS[TOWN_MAP].some(([y, poly]) => V.y < y && inAny(V.x, V.y - 30, [poly]))) { ctx.globalAlpha = .55; drawUnit('heroes', HEROES[lead].row, V.x, V.y, 1, { dir: V.dir, walk: V.moving ? V.walk : null, time: t, seed: lead }); ctx.globalAlpha = 1; }
   ctx.globalCompositeOperation = 'lighter';
   glow(176 * SPREAD, 455 * SPREAD, 120 * flicker(t, 3), FIRE, .7);
   for (let i = 0; i < 8; i++) { const q = (t * .7 + i / 8) % 1; glow(176 * SPREAD + Math.sin(i * 3 + t * 2) * 14, 452 * SPREAD - q * 80, 5 * (1 - q) + 1, '#ffb050', 1 - q); }
@@ -200,7 +204,7 @@ function drawTown() {
   for (const s of SPOTS) {
     const sx = (s.x - V.camx) * Z, sy = (s.y - V.camy) * Z, m = mark(s.id);
     if (touchOn && (sx < 8 || sx > VW - 8)) continue; // 화면 밖이면 이름의 끝자락만 걸린다. 가야 할 곳은 아래의 화살표가 알린다
-    const low = touchOn ? townHudLow(sx) : 0, top = low && sy > low - 20 ? Math.max(s.y - 98, V.camy + (low + (m ? 52 : 26)) / Z) : s.y - 98; // 위쪽 정보판에 이름이 숨지 않게
+    const half = s.label.length * 7 * unit(), low = touchOn ? Math.max(townHudLow(sx - half), townHudLow(sx + half)) : 0, top = low && sy > low - 20 ? Math.max(s.y - 98, V.camy + (low + (m ? 52 : 26)) / Z) : s.y - 98; // 위쪽 정보판에 이름이 숨지 않게
     hint(s.label, s.x, top, 11);
     if (m) { ctx.globalCompositeOperation = 'lighter'; glow(s.x, top - 34, 30, '#ffb030', .7); ctx.globalCompositeOperation = 'source-over'; goldText(m, s.x, top - 22 + Math.sin(t * 5) * 3, 32); }
   }
@@ -224,11 +228,14 @@ function drawTown() {
   keycap(bx + 168, by + 21, 'WASD'); text('이동', bx + 206, by + 25, 12, PARCH); keycap(bx + 252, by + 21, 'Space'); text('대화', bx + 292, by + 25, 12, PARCH); hint('Esc 설정', VW - 74, VH - 34, 11); hint('B 인벤토리', VW - 74, VH - 64, 11);
   });
 
-  for (const s of SPOTS) { // 화면 밖의 가야 할 곳
+  V.signs = [];
+  for (const s of SPOTS) { // 화면 밖의 가야 할 곳. 누르면 걸어간다
     if (!mark(s.id)) continue;
     const x = (s.x - V.camx) * Z, y = (s.y - V.camy) * Z;
     if (x > 20 && x < VW - 20 && y > 40 && y < VH - 40) continue;
-    hint(`${mark(s.id)} ${s.label.split(' — ')[0]} ${x >= VW - 20 ? '▶' : x <= 20 ? '◀' : y >= VH - 40 ? '▼' : '▲'}`, clamp(x, 100, VW - 100), clamp(y, touchOn ? 330 * hudFit() * unit() : 310, VH - (touchOn ? padHigh() * unit() : 100)), 13);
+    const hx = clamp(x, 100, VW - 100), hy = clamp(y, touchOn ? 330 * hudFit() * unit() : 310, VH - (touchOn ? padHigh() * unit() : 100));
+    V.signs.push({ s, x: hx, y: hy - 8 });
+    hint(`${mark(s.id)} ${s.label.split(' — ')[0]} ${x >= VW - 20 ? '▶' : x <= 20 ? '◀' : y >= VH - 40 ? '▼' : '▲'}`, hx, hy, 13);
   }
   if (V.toast) ribbon(V.toast.text, VH * .36, 21, Math.min(1, V.toast.t * 1.5));
   curtain(t);

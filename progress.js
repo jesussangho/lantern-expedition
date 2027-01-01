@@ -204,9 +204,27 @@ const gearName = (it, who) => it.relic ? relicOf(it).name
 const itemName = (it, who = lookOf(it)) => `${gearName(it, who)}${it.plus ? ` +${it.plus}` : ''}`;
 const forgeCost = it => 60 * ((it.plus || 0) + 1) * WORTH[it.rarity];
 
+// 좁은 화면에서는 목록과 내용을 한 번에 하나만 보인다. 목록에서 고르면 내용으로, '목록' 단추로 돌아온다
+const slim = matchMedia('(max-width: 860px), (max-height: 480px)');
+let side = 'list', listTop = 0, othersOpen = false;
+const splits = () => panel === 'camp' || (panel === 'bag' && !!SLOTS[bagTab]) || (panel === 'forge' && forgeMode === 'forge');
+function goSide(to, back) { // 그린 뒤에 부른다
+  if (!slim.matches) return;
+  if (to === 'detail' && side === 'list') listTop = campEl.scrollTop;
+  side = to; sides();
+  campEl.scrollTop = back ? listTop : 0;
+}
+function sides() {
+  campEl.classList.toggle('split', splits());
+  campEl.classList.toggle('deep', splits() && side === 'detail');
+  campEl.classList.toggle('solo', panel === 'forge' && forgeMode === 'craft' && !!(striking || craft.done || craft.fail));
+}
+const backButton = (step = '') => `<div class="back"><button data-act="back">‹ 목록</button>${step}</div>`;
+
 function openPanel(which) {
   panel = which; swapping = null; forgeArmed = forgeLost = null; forgeNote = ''; resetSale(); resetCraft();
   keys.clear(); pressed.clear();
+  side = 'list'; othersOpen = false;
   campEl.hidden = false;
   fitRim();
   renderCamp();
@@ -217,6 +235,7 @@ function renderCamp() {
   const offer = !S && save?.offer; // 원정 중에 연 인벤토리에서는 새 동료를 묻지 않는다
   campEl.classList.toggle('pick', !save || !!offer);
   campEl.classList.toggle('kit', !!save && !offer && panel !== 'map');
+  campEl.classList.remove('split', 'deep', 'solo');
   if (!save) {
     campEl.innerHTML = `<h1>첫 등불지기</h1><p>어둠이 덮인 땅에 첫발을 내디딜 한 사람을 고르세요. 동료는 모험하며 만납니다.</p>
       <div class="cards">${STARTERS.map(id => heroCard(id, 'start', `${HEROES[id].ranged ? '원거리' : '근접'} · ${HEROES[id].skills[0].name}`)).join('')}</div>`;
@@ -291,7 +310,7 @@ function gearTab(rec) {
     <div class="bar"><b>${SLOTS[slotOpen]} 바꾸기</b><span>누르면 바로 낍니다</span><button data-act="auto" title="모든 동료의 장비를 출전 순서대로 다시 나눕니다">모든 동료 자동 장착</button></div>
     <div class="scroll" data-scroll="bag-${detail}-${slotOpen}">
       <div class="bag">${spare.map(card).join('') || `<p>이 부위에 낄 장비가 가방에 없습니다.</p>`}</div>
-      ${others.length ? `<div class="bar"><b>다른 동료의 장비</b><span>누르면 서로 맞바꿉니다</span></div><div class="bag">${others.map(card).join('')}</div>` : ''}
+      ${others.length ? `<div class="bar"><b>다른 동료의 장비 ${others.length}개</b><span>누르면 서로 맞바꿉니다</span>${slim.matches ? `<button data-act="others">${othersOpen ? '접기' : '펼치기'}</button>` : ''}</div>${!slim.matches || othersOpen ? `<div class="bag">${others.map(card).join('')}</div>` : ''}` : ''}
     </div>`;
 }
 const KIND_TEXT = { around: '주변의 적 모두', front: '앞쪽의 적', line: '일직선으로 꿰뚫음', target: '가까운 적과 그 주변', heal: '원정대 회복 + 주변 공격', dash: '앞으로 돌진', rain: '여러 번 연달아 떨어짐' };
@@ -321,7 +340,10 @@ function traitTab(rec) {
 function redraw(html) {
   const tops = {}, at = document.activeElement?.closest?.('#camp [data-act]')?.dataset;
   campEl.querySelectorAll('[data-scroll]').forEach(el => { tops[el.dataset.scroll] = [el.scrollTop, el.scrollLeft]; });
+  const top = campEl.scrollTop;
   campEl.innerHTML = html;
+  sides();
+  campEl.scrollTop = top;
   paintFaces();
   campEl.querySelectorAll('[data-scroll]').forEach(el => { [el.scrollTop, el.scrollLeft] = tops[el.dataset.scroll] || [0, 0]; });
   if (at) campEl.querySelector(`[data-act="${at.act}"]${at.id === undefined ? '' : `[data-id="${at.id}"]`}`)?.focus({ preventScroll: true });
@@ -336,7 +358,7 @@ function renderKit() {
         ${swapping !== null ? `<div class="ask"><span><b>${HEROES[swapping].name}</b> — 누구와 교체할까요?</span><button data-act="cancel">취소</button></div>` : ''}
         <h2>대기 ${bench.length} <small>경험치를 절반 받습니다</small></h2>
         <div class="scroll" data-scroll="roster">${bench.map(memberRow).join('') || '<p>지역을 되찾으면 새 동료가 찾아옵니다.</p>'}</div></section>
-      <section class="hero"><div class="top">${portrait(detail)}<div><h3>${def.name} <em>Lv.${rec.lv}</em></h3>
+      <section class="hero">${backButton('<button data-act="step" data-id="-1">‹ 이전 동료</button><button data-act="step" data-id="1">다음 동료 ›</button>')}<div class="top">${portrait(detail)}<div><h3>${def.name} <em>Lv.${rec.lv}</em></h3>
           <div class="stats"><span>체력 <b>${st.max}</b></span><span>공격력 <b>${Math.round(st.atk)}</b></span>${extra}</div>
           <u><s ${rec.lv >= MAX_LEVEL ? 'class="starry" ' : ''}style="width:${(rec.lv >= MAX_LEVEL ? starBar() : rec.xp / xpNeed(rec.lv)) * 100}%"></s></u><small>${rec.lv >= MAX_LEVEL ? `최고 레벨 · 별빛 레벨 ${save.star.lv}` : `다음 레벨까지 ${Math.max(0, Math.ceil(xpNeed(rec.lv) - rec.xp))}`}</small></div></div>
         <nav class="four">${tabs.map(([k, label, badge]) => `<button data-act="tab" data-id="${k}" class="${tab === k ? 'on' : ''}">${label}${badge ? `<i>${badge}</i>` : ''}</button>`).join('')}</nav>
@@ -350,7 +372,7 @@ function stepHero(d) {
   renderKit();
   campEl.querySelector('.member.sel')?.scrollIntoView({ block: 'nearest' });
 }
-const listSide = () => innerWidth <= 860 ? '위' : '왼쪽'; // 좁은 화면에서는 목록이 위에 온다
+const listSide = () => slim.matches ? '위' : '왼쪽'; // 좁은 화면에서는 목록이 위에 온다
 // ── 대장간: 왼쪽에서 장비를 고르고, 오른쪽에서 오를 수치를 보며 강화한다 ──
 const baseScore = it => itemScore({ ...it, plus: 0 }); // 강화해도 목록 순서가 바뀌지 않게 강화 전 값으로 줄 세운다
 function forgeGroups() {
@@ -418,13 +440,14 @@ function strike(it) {
   };
   if (base === 1) return show();
   striking = true;
+  if (slim.matches) campEl.scrollTop = 0; // 두드리는 장비가 보이게
   const button = campEl.querySelector('.pay button');
   button.disabled = true; button.textContent = '두드리는 중…';
   campEl.querySelector('.anvil').classList.add('hammer');
   for (const at of [0, 330, 660]) setTimeout(() => sfx('forge'), at);
   setTimeout(show, 1050);
 }
-const lostText = name => `<div class="lost"><small>강화 실패</small><h3>${name}</h3><p>장비가 산산이 부서졌습니다.<br>${listSide()}에서 다른 장비를 고르세요.</p></div>`;
+const lostText = name => `<div class="lost"><small>강화 실패</small><h3>${name}</h3><p>장비가 산산이 부서졌습니다.<br>${slim.matches ? '목록' : '왼쪽'}에서 다른 장비를 고르세요.</p></div>`;
 function renderForge() {
   if (forgeMode === 'craft') return renderCraft();
   if (forgeMode === 'salvage') return renderSalvage();
@@ -439,7 +462,7 @@ function renderForge() {
   redraw(`${forgeHead('<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 탭')}
     <div class="cols smithy"><section class="hero"><nav>${Object.entries(FORGE_TABS).map(([k, label]) => `<button data-act="ftab" data-id="${k}" class="${forgeTab === k ? 'on' : ''}">${label}</button>`).join('')}</nav>
         <div class="scroll" data-scroll="forge-${forgeTab}">${list || `<p>${empty}</p>`}</div></section>
-      <section class="anvil">${forgeLost ? lostText(forgeLost) : it ? forgeDetail(it) : '<p>강화할 장비가 없습니다.</p>'}</section></div>`);
+      <section class="anvil">${backButton()}${forgeLost ? lostText(forgeLost) : it ? forgeDetail(it) : '<p>강화할 장비가 없습니다.</p>'}</section></div>`);
 }
 const heroCard = (id, act, sub) => `<button class="card" data-act="${act}" data-id="${id}">${portrait(id)}<b>${HEROES[id].name}</b><span>${sub}</span><small>${[['체력', HEROES[id].hp / 175], ['공격', HEROES[id].atk / 19], ['속도', (HEROES[id].speed - 110) / 105]].map(([k, v]) => `${k}<u><s style="width:${v * 100}%"></s></u>`).join('')}</small></button>`;
 function paintFaces() {
@@ -501,12 +524,15 @@ campEl.addEventListener('click', e => {
   const act = b.dataset.act, id = +b.dataset.id;
   if (striking && act !== 'close') return;
   if (act !== 'forge' && act !== 'trait') sfx(act === 'recruit' || act === 'start' ? 'bless' : 'ui');
+  if (act === 'back') { renderCamp(); goSide('list', true); return; }
   if (act === 'start') { newSave(id); enterTown(); talk([['bard', '어서 오게, 여행자. 촌장님이 우물 위쪽에서 기다리신다네.']]); return; }
   else if (act === 'recruit') recruit(id);
   else if (act === 'close') { leavePanel(); return; }
   else if (act === 'forge') { strike(save.items.find(i => i.id === id)); return; }
   else if (craftAct(act, b.dataset.id)) { if (striking) return; } // craft.js 에서 처리했다. 연출 중에는 화면을 다시 그리지 않는다
   else if (act === 'view') detail = id;
+  else if (act === 'step') { stepHero(id); if (slim.matches) campEl.scrollTop = 0; return; }
+  else if (act === 'others') othersOpen = !othersOpen;
   else if (act === 'up1' || act === 'down1') placeMember(id, save.party.indexOf(id) + (act === 'up1' ? -1 : 1));
   else if (act === 'party') {
     const n = save.party.indexOf(id);
@@ -545,6 +571,9 @@ campEl.addEventListener('click', e => {
   }
   if (save) persist();
   renderCamp();
+  if (act === 'view' || act === 'look' || act === 'pick') goSide('detail');
+  else if (act === 'btab' || act === 'ftab' || act === 'mode' || act === 'tosell' || act === 'again' || (act === 'party' && swapping !== null)) goSide('list'); // 누구와 바꿀지 묻는 줄은 맨 위에 있다
+  else if (act === 'wearit') goSide('detail');
 });
 addEventListener('keydown', e => {
   if (campEl.hidden || !save || (save.offer && !S)) return;
