@@ -85,7 +85,7 @@ function drawFilm() {
     fit(line, VW / 2, VH - bar_ + 33 + i * 32, 23, '#fff3d6', 'center', VW * .88, TITLE);
   });
   ctx.globalAlpha = Math.max(clamp(1 - t * 1.1, 0, 1), clamp(1 - (s.dur - t) * 1.3, 0, 1)); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
-  text(touchOn ? '화면을 눌러 다음' : 'Space 다음   ·   Esc 건너뛰기', VW - 24, VH - 14, 11, '#9a968a', 'right');
+  text(touchOn ? '화면을 눌러 다음' : 'Space 다음   ·   Esc 건너뛰기', VW - 24, VH - 14, touchOn ? 12 * unit() : 11, '#9a968a', 'right');
 }
 function drawCredits(t) { // 아래에서 위로 흐르는 맺음말
   const st = save.stats, min = Math.floor(st.time / 60), rows = [

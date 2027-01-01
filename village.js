@@ -25,13 +25,19 @@ function enterTown(at) {
   keys.clear(); pressed.clear();
   V = { ...nearestWalk(TOWN_MAP, keep.x, keep.y), dir: 3, walk: 0, moving: false, time: 0, toast: null, trail: [] };
   for (let i = 1; i < 14; i++) V.trail.push(nearestWalk(TOWN_MAP, V.x - i * 9, V.y + i * 2));
-  V.camx = clamp(V.x - worldW() / 2, 0, MAP_W - worldW());
-  V.camy = clamp(V.y - worldH() / 2, 0, MAP_H - worldH());
+  [V.camx, V.camy] = camAt(V.x, V.y - 20);
   persist();
 }
 
 const nearSpot = () => SPOTS.find(s => Math.hypot(s.x - V.x, s.y - V.y) < 95);
 const nextRegion = () => { const i = REGIONS.findIndex((_, n) => !save.cleared[n]); return i < 0 ? REGIONS.length - 1 : i; };
+// 터치: 사람이나 장소를 누르면 걸어가서 말을 건다
+function tapTown(e) {
+  if (!V || padNow() !== 'town') return;
+  const x = e.clientX * unit() / Z + V.camx, y = e.clientY * unit() / Z + V.camy, wide = s => PEOPLE[s.id] ? 60 : 140;
+  const s = SPOTS.filter(s => Math.abs(s.x - x) < wide(s) && y > s.y - 135 && y < s.y + 55).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+  if (s) { V.goal = s; V.stall = 0; sfx('ui'); }
+}
 const toast = text => { V.toast = { text, t: 2.6 }; };
 
 // 머리 위 표시: ! 새 이야기나 의뢰, ? 보고할 것
@@ -109,6 +115,12 @@ function updateTown(dt) {
   if (keys.has('KeyW') || keys.has('ArrowUp')) dy -= 1;
   if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
   dx += stick.x; dy += stick.y;
+  if (dx || dy) V.goal = null;
+  if (V.goal) {
+    if (dist(V.goal, V) < 90) { const s = V.goal; V.goal = null; return use(s); }
+    const [gx, gy] = pathDir(TOWN_MAP, V, V.goal), d = Math.hypot(gx, gy) || 1;
+    dx = gx / d; dy = gy / d;
+  }
   V.moving = !!(dx || dy);
   if (V.moving) {
     face(V, dx, dy);
@@ -116,6 +128,7 @@ function updateTown(dt) {
     stepOn(TOWN_MAP, V, dx, dy, 300 * dt);
     const bump = SPOTS.find(s => PEOPLE[s.id] && dist(s, V) < 34 && dist(s, V) < dist(s, { x: ox, y: oy })); // 사람을 뚫고 지나가지 않는다
     if (bump) { V.x = ox; V.y = oy; const side = Math.sign(ox - bump.x) || 1; if (!dx) stepOn(TOWN_MAP, V, side, 0, 200 * dt); else if (!dy) stepOn(TOWN_MAP, V, 0, Math.sign(oy - bump.y) || 1, 200 * dt); }
+    if (V.goal && Math.hypot(V.x - ox, V.y - oy) < 20 * dt && (V.stall += dt) > .6) V.goal = null; // 막히면 그만둔다
     V.walk += dt * 11;
     if (Math.floor(V.walk / Math.PI) !== foot) sfx('step');
     const last = V.trail[0];
@@ -126,9 +139,8 @@ function updateTown(dt) {
   if (pressed.has('KeyB')) return openPanel('bag');
   if (near && (pressed.has('Space') || pressed.has('Enter') || pressed.has('KeyF'))) use(near);
   if (!V) return;
-  const k = Math.min(1, dt * 6);
-  V.camx += (clamp(V.x - worldW() / 2, 0, MAP_W - worldW()) - V.camx) * k;
-  V.camy += (clamp(V.y - 20 - worldH() / 2, 0, MAP_H - worldH()) - V.camy) * k;
+  const k = Math.min(1, dt * 6), [x, y] = camAt(V.x, V.y - 20);
+  V.camx += (x - V.camx) * k; V.camy += (y - V.camy) * k;
 }
 
 // 다른 배경에서 오려 온 마을 살림 [배경, 다각형, 바닥 y, 놓을 자리, 배율]
@@ -147,7 +159,7 @@ function drawTown() {
   const near = nearSpot(), things = frontItems(TOWN_MAP);
   things.push({ y: 560 * SPREAD, draw: place(TENT, 96 * SPREAD, 606 * SPREAD, .58) }, { y: 470 * SPREAD, draw: place(BRAZIER, 176 * SPREAD, 482 * SPREAD, .42) }, { y: 355 * SPREAD, draw: place(SIGN, 985 * SPREAD, 378 * SPREAD, .6) });
   for (const s of SPOTS) if (PEOPLE[s.id]) things.push({ y: s.y, draw: () => {
-    if (s === near) { ctx.globalCompositeOperation = 'lighter'; glow(s.x, s.y, 48, '#ffd56a', .55, .5); ctx.globalCompositeOperation = 'source-over'; }
+    if (s === near || s === V.goal) { ctx.globalCompositeOperation = 'lighter'; glow(s.x, s.y, 48, '#ffd56a', .55, .5); ctx.globalCompositeOperation = 'source-over'; }
     drawUnit('heroes', PEOPLE[s.id][1], s.x, s.y, 1, { dir: V.x < s.x - 30 ? 2 : V.x > s.x + 30 ? 3 : V.y < s.y ? 1 : 0, time: t, seed: s.x });
   } });
   LAMPS.forEach(([x, y], i) => things.push({ y, draw: () => drawLantern(x, y, 1, !!save.cleared[i], t) }));
@@ -179,7 +191,7 @@ function drawTown() {
     hint(s.label, s.x, top, 11);
     if (m) { ctx.globalCompositeOperation = 'lighter'; glow(s.x, top - 34, 30, '#ffb030', .7); ctx.globalCompositeOperation = 'source-over'; goldText(m, s.x, top - 22 + Math.sin(t * 5) * 3, 32); }
   }
-  if (near && !talking) { hint('말 걸기 · 사용', near.x + 24, near.y + 30, 12); keycap(near.x - 42, near.y + 27, 'Space'); }
+  if (near && !talking) { hint('말 걸기 · 사용', near.x + (touchOn ? 0 : 24), near.y + 30, 12); keycap(near.x - 42, near.y + 27, 'Space'); }
   ctx.restore();
 
   drawVignette();
@@ -203,7 +215,7 @@ function drawTown() {
     if (!mark(s.id)) continue;
     const x = (s.x - V.camx) * Z, y = (s.y - V.camy) * Z;
     if (x > 20 && x < VW - 20 && y > 40 && y < VH - 40) continue;
-    hint(`${mark(s.id)} ${s.label.split(' — ')[0]} ${x >= VW - 20 ? '▶' : x <= 20 ? '◀' : y >= VH - 40 ? '▼' : '▲'}`, clamp(x, 100, VW - 100), clamp(y, 310, VH - 100), 13);
+    hint(`${mark(s.id)} ${s.label.split(' — ')[0]} ${x >= VW - 20 ? '▶' : x <= 20 ? '◀' : y >= VH - 40 ? '▼' : '▲'}`, clamp(x, 100, VW - 100), clamp(y, touchOn ? 330 * hudFit() * unit() : 310, VH - (touchOn ? padHigh() * unit() : 100)), 13);
   }
   if (V.toast) ribbon(V.toast.text, VH * .36, 21, Math.min(1, V.toast.t * 1.5));
   curtain(t);

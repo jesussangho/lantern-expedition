@@ -450,6 +450,7 @@ function placeMember(id, to) {
   persist();
 }
 let drag = null, dragged = false; // dragged: 끌기가 끝난 직후의 클릭은 무시한다
+campEl.addEventListener('scroll', () => campEl.classList.toggle('scrolled', campEl.scrollTop > 24), { passive: true });
 campEl.addEventListener('pointerdown', e => {
   const row = e.target.closest('.member');
   dragged = false;

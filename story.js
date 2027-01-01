@@ -112,4 +112,4 @@ function nextLine() {
   keys.clear(); pressed.clear();
   done?.();
 }
-talkEl.addEventListener('click', e => { if (asking) answer(+(e.target.closest('[data-o]')?.dataset.o ?? -1)); else nextLine(); });
+talkEl.addEventListener('click', e => { if (asking) tapAnswer(+(e.target.closest('[data-o]')?.dataset.o ?? -1)); else nextLine(); });

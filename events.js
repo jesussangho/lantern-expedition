@@ -177,7 +177,7 @@ function meetTale(p) {
 // ── 고르는 창 ──
 let asking = null;
 function askTale(t, line, p) {
-  asking = { t, p, list: t.options() };
+  asking = { t, p, list: t.options(), at: performance.now() };
   const [name, row, sheet] = voiceOf(line[0]);
   talkEl.hidden = false; talkEl.classList.add('ask');
   talkEl.innerHTML = `<canvas width="${FW * 2}" height="${FH * 2}"></canvas><div><b>${name}</b><p>${line[1]}</p><nav>${asking.list.map((o, i) => `<button data-o="${i}" ${o.no ? 'disabled' : ''}><kbd>${i + 1}</kbd><span>${o.t}</span><small>${o.no || o.h || ''}</small></button>`).join('')}</nav></div>`;
@@ -194,6 +194,14 @@ function answer(n) {
   const gift = S.choice !== held ? S.choice : null; if (gift) S.choice = held; // 축복은 말이 끝난 다음 고른다
   if (S.brawl) p.gone = true; // 덤벼들면 그 자리에는 아무도 없다
   talk(lines, () => { if (out.again) return askTale(t, lines[lines.length - 1], p); p.gone = true; if (gift) { gift.t = 0; S.choice = gift; } });
+}
+// 터치: 대사를 넘기던 손가락이 그대로 고르지 않게, 잠깐 뒤부터 받고 두 번 눌러야 고른다
+function tapAnswer(n) {
+  const o = asking.list[n];
+  if (!o || o.no) return;
+  if (touchOn && performance.now() - asking.at < 450) return;
+  if (tapTwice(asking, n)) return answer(n);
+  talkEl.querySelectorAll('[data-o]').forEach((b, i) => { b.classList.toggle('lift', i === n); b.querySelector('small').textContent = i === n ? '한 번 더 눌러 고르기' : asking.list[i].no || asking.list[i].h || ''; });
 }
 function closeAsk() { asking = null; talkEl.classList.remove('ask'); }
 function updateAsk() {

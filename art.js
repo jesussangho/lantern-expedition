@@ -30,6 +30,12 @@ function hud(fn, fit = hudFit()) { // 정보판을 그리는 동안만 논리 �
   try { fn(); } finally { VW = w; VH = h; ctx.restore(); }
 }
 const worldW = () => VW / Z, worldH = () => VH / Z;
+// 터치 화면에서는 맵 가장자리에 서도 단추나 스틱 밑으로 숨지 않게, 단추가 차지하는 만큼 맵 밖까지 더 보여 준다
+// 세로는 아래쪽, 가로는 좌우에 여유를 둔다
+function camAt(x, y) {
+  const k = unit() / Z, [l, r] = touchOn && !stacked() ? padSides() : [0, 0];
+  return [clamp(x - worldW() / 2, -l * k, MAP_W - worldW() + r * k), clamp(y - worldH() / 2, 0, MAP_H - worldH() + (stacked() ? padHigh() * k : 0))];
+}
 
 function resize() {
   const a = innerWidth / innerHeight;
@@ -181,11 +187,34 @@ function drawUnit(sheet, row, x, y, scale, o = {}) {
   ctx.restore();
 }
 // 메뉴와 대화창의 초상화
+// 직업마다 그림 속 머리의 자리가 다르다. 첫 장에서 머리를 찾아 두고 얼굴과 초상을 가운데에 놓는다
+const heads = new Map();
+function headOf(sheet, row) { // { pic, top, x, y: 칸 안의 머리 가운데와 정수리, l, r: 그림의 양 끝 }
+  const key = sheet + row;
+  if (heads.has(key)) return heads.get(key);
+  const own = sheet === 'heroes' && ANIMATED.has(row), pic = own ? img.anim[row] : img[sheet], top = own ? 0 : row * FH * SS;
+  const c = mk(FW, FH), q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(pic, 0, top, FW * SS, FH * SS, 0, 0, FW, FH);
+  const D = q.getImageData(0, 0, FW, FH).data, runs = [];
+  let l = FW, r = 0;
+  for (let y = 0; y < FH; y++) { // 줄마다 가장 길게 이어진 곳. 가는 무기와 지팡이는 걸러진다
+    let best = 0, mid = 0, n = 0;
+    for (let x = 0; x <= FW; x++) {
+      if (x < FW && D[(y * FW + x) * 4 + 3] > 110) { n++; l = Math.min(l, x); r = Math.max(r, x); continue; }
+      if (n > best) { best = n; mid = x - n / 2; }
+      n = 0;
+    }
+    runs.push([best, mid]);
+  }
+  const y = Math.max(0, runs.findIndex(([n]) => n >= 12)), face = runs.slice(y + 5, y + 24).map(v => v[1]).sort((p, q) => p - q);
+  const head = { pic, top, x: face[face.length >> 1] ?? FW / 2, y, l, r };
+  heads.set(key, head);
+  return head;
+}
 function portraitOn(c, sheet, row) {
-  const g = c.getContext('2d');
+  const g = c.getContext('2d'), h = headOf(sheet, row), k = c.width / FW;
+  const dx = clamp(FW / 2 - h.x, Math.min(0, 2 - h.l), Math.max(0, FW - 2 - h.r)); // 무기가 잘리지 않는 만큼만 옮긴다
   g.clearRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high';
-  const own = sheet === 'heroes' && ANIMATED.has(row);
-  g.drawImage(own ? img.anim[row] : img[sheet], 0, own ? 0 : row * FH * SS, FW * SS, FH * SS, 0, 0, c.width, c.height);
+  g.drawImage(h.pic, 0, h.top, FW * SS, FH * SS, dx * k, 0, c.width, c.height);
 }
 
 // ── 빛 ──
@@ -522,6 +551,9 @@ function keycap(x, y, label) {
   const g = ctx.createLinearGradient(0, y - 8, 0, y + 8); g.addColorStop(0, '#e9e1cb'); g.addColorStop(1, '#a39a80'); ctx.fillStyle = g; rr(ctx, x - w / 2 + 1, y - 7, w - 2, 12.5, 3); ctx.fill();
   ctx.fillStyle = '#1b1712'; ctx.textAlign = 'center'; ctx.fillText(label, x, y + 2.8);
 }
+// 공격과 구르기 그림. 기술 칸과 터치 단추가 함께 쓴다
+const iconSwing = (cx, cy, g = ctx) => { g.save(); g.translate(cx, cy); g.rotate(.78); g.fillStyle = '#dfe6ee'; g.strokeStyle = '#10131a'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -20); g.lineTo(3.5, -14); g.lineTo(3.5, 7); g.lineTo(-3.5, 7); g.lineTo(-3.5, -14); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#d6a850'; g.fillRect(-9, 7, 18, 4); g.fillStyle = '#6b4424'; g.fillRect(-2, 11, 4, 9); g.restore(); };
+const iconRoll = (cx, cy, g = ctx) => { g.strokeStyle = '#a8e0ff'; g.lineCap = 'round'; for (let i = 0; i < 3; i++) { g.globalAlpha = 1 - i * .28; g.lineWidth = 4 - i; g.beginPath(); g.moveTo(cx - 5 - i * 7, cy - 11); g.lineTo(cx + 6 - i * 7, cy); g.lineTo(cx - 5 - i * 7, cy + 11); g.stroke(); } g.globalAlpha = 1; };
 function slot(x, y, s, o) { // 기술 칸: 그림, 재사용 대기, 단축키
   slab(x, y, s, s, { hot: o.on });
   ctx.save(); rr(ctx, x + 6, y + 6, s - 12, s - 12, 2); ctx.clip();
@@ -568,7 +600,10 @@ function ribbon(str, y, size, a) { // 가운데 알림
   ctx.restore();
 }
 function hint(str, x, y, size = 12) { // 말풍선형 안내
+  const m = touchOn && ctx.getTransform(), px = m && m.a * innerWidth / canvas.width; // 논리 크기 1이 화면에서 몇 픽셀인가
+  if (m) size = Math.max(size, 11.5 / px); // 터치 화면에서도 읽히는 크기
   ctx.font = `bold ${size}px ${UIFONT}`; const w = ctx.measureText(str).width + 20;
+  if (m) { const c = (m.a * x + m.e) / m.a, l = -m.e / m.a, side = w / 2 + 10 / px, r = l + canvas.width / m.a; if (x > l && x < r && c > 0) x = clamp(x, l + side, r - side); } // 화면 안의 이름표는 잘리지 않게
   ctx.fillStyle = 'rgba(10,9,14,.82)'; rr(ctx, x - w / 2, y - size - 3, w, size + 11, 5); ctx.fill(); ctx.strokeStyle = 'rgba(232,198,122,.7)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#fff3cf'; ctx.textAlign = 'center'; ctx.fillText(str, x, y + 1);
 }

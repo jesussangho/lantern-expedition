@@ -11,7 +11,22 @@ const ULT_LOW = [206, 104, 60];          // 주소창과 탭 줄로 화면이 �
 const PAD_SIZES = [['작게', .88], ['보통', 1], ['크게', 1.15]];
 const padScale = () => (PAD_SIZES[volume.pad] || PAD_SIZES[1])[1];
 const held = new Map();                  // 손가락 번호 → 누른 단추
-let stickId = null, stickAt = null, padMode = '';
+let downAt = null, pushed = false, stickId = null, stickAt = null, padMode = '';
+
+// 싸움 단추: 그림, 남은 시간(em), 이름(span). 그림은 앞장선 영웅이 바뀔 때만 다시 그린다
+const FIGHT = ['attack', 'roll', 'skill0', 'skill1', 'ult'];
+for (const n of FIGHT) PADS[n].innerHTML = `<canvas width="144" height="144"></canvas><em></em><span>${{ attack: '공격', roll: '구르기' }[n] || ''}</span>`;
+let iconsOf = null;
+function padIcons(h) {
+  if (iconsOf === h.id) return;
+  iconsOf = h.id;
+  FIGHT.forEach((n, i) => {
+    const g = PADS[n].querySelector('canvas').getContext('2d'), fx = h.def.skills[i - 2]?.fx;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 144, 144); g.imageSmoothingQuality = 'high';
+    if (fx !== undefined) { const w = 176, t = w * FXH / FXW; g.globalCompositeOperation = 'lighter'; g.drawImage(img.effects, fx % 5 * FXW * 2, (fx / 5 | 0) * FXH * 2, FXW * 2, FXH * 2, 72 - w / 2, 66 - t / 2, w, t); g.globalCompositeOperation = 'source-over'; return; }
+    g.translate(72, 64); g.scale(2.5, 2.5); (n === 'attack' ? iconSwing : iconRoll)(n === 'roll' ? 5 : 0, 0, g);
+  });
+}
 
 function setTouch(on) {
   if (touchOn === on) return;
@@ -38,6 +53,20 @@ function placePads() {
   zoneEl.style.left = leftHand() ? '55%' : '0';
   restStick();
 }
+// 아래에서부터 단추가 차지하는 높이 (화면 픽셀). 마을에는 스틱과 대화 단추뿐이다
+const padHigh = () => V ? 166 : Math.max(166, 232 * padScale());
+// 가로 화면에서 왼쪽과 오른쪽 단추가 차지하는 너비. 마을에는 스틱과 대화 단추뿐이다
+function padSides() {
+  const s = padScale(), b = V ? 116 : (ROUNDS.ult[1] * s + 30 * s > innerHeight - 90 ? 250 : 196) * s;
+  return leftHand() ? [b, 190] : [190, b];
+}
+// 그림판의 이 자리가 단추나 스틱에 가리는가
+function underPad(x, y) {
+  if (!touchOn) return false;
+  x /= unit(); y /= unit();
+  if (Math.hypot(x - stickAt.x, y - stickAt.y) < STICK_R + 6) return true;
+  return Object.keys(ROUNDS).some(n => { const q = PADS[n].getBoundingClientRect(); return q.width && Math.hypot(x - q.x - q.width / 2, y - q.y - q.height / 2) < q.width / 2 + 8; });
+}
 function restStick() {
   const x = innerWidth >= innerHeight ? 112 : 90;
   stickAt = { x: leftHand() ? innerWidth - x : x, y: innerHeight - 100 };
@@ -58,10 +87,13 @@ zoneEl.addEventListener('pointerdown', e => {
   if (stickId !== null) return;
   stickId = e.pointerId; zoneEl.setPointerCapture(e.pointerId);
   stickAt = { x: clamp(e.clientX, STICK_R, innerWidth - STICK_R), y: clamp(e.clientY, STICK_R, innerHeight - STICK_R) };
-  stickEl.classList.add('down'); pushStick(e);
+  stickEl.classList.add('down'); downAt = e; pushed = false; pushStick(e);
 });
-zoneEl.addEventListener('pointermove', e => { if (e.pointerId === stickId) pushStick(e); });
+zoneEl.addEventListener('pointermove', e => { if (e.pointerId !== stickId) return; if (Math.hypot(e.clientX - downAt.clientX, e.clientY - downAt.clientY) > 10) pushed = true; pushStick(e); });
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zoneEl.addEventListener(ev, e => { if (e.pointerId !== stickId) return; stickId = null; stick.x = stick.y = 0; restStick(); });
+
+zoneEl.addEventListener('click', e => { if (!pushed) tapTown(e); });
+canvas.addEventListener('click', e => { if (touchOn) tapTown(e); });
 
 padEl.addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-k]');
@@ -100,24 +132,39 @@ function padTick() { // 프레임마다: 바뀐 것만 고친다
   if (mode !== 'fight') return;
   const h = leader();
   for (let i = 0; i < PARTY_SIZE; i++) { const p = S.party[i]; put(PADS['hero' + i], 'hidden', !p); if (p) put(PADS['hero' + i], 'ariaLabel', `${p.def.name} 앞장세우기`); }
+  padIcons(h);
   shade01(PADS.roll, h.dashCool / rollCool(h));
   [0, 1].forEach(n => {
-    const b = PADS['skill' + n], on = h.ranks[n] > 0, wait = on && h.cools[n] > 0;
-    put(b.firstChild, 'textContent', !on ? `Lv.${SKILL_LEVEL[n]}` : wait ? String(Math.ceil(h.cools[n])) : h.def.skills[n].name);
+    const b = PADS['skill' + n], [, num, name] = b.children, on = h.ranks[n] > 0, wait = on && h.cools[n] > 0;
+    put(num, 'textContent', !on ? `Lv.${SKILL_LEVEL[n]}` : wait ? String(Math.ceil(h.cools[n])) : '');
+    put(name, 'textContent', h.def.skills[n].name);
     put(b, 'ariaLabel', h.def.skills[n].name);
     b.classList.toggle('off', !on); b.classList.toggle('wait', wait);
     shade01(b, on ? h.cools[n] / cooldown(h, n) : 0);
   });
   const on = h.ranks[2] > 0, full = on && h.ult >= ULT_COST();
-  put(PADS.ult.firstChild, 'textContent', !on ? `Lv.${SKILL_LEVEL[2]}` : full ? '필살기' : `${Math.floor(h.ult)}%`);
+  put(PADS.ult.children[1], 'textContent', !on ? `Lv.${SKILL_LEVEL[2]}` : full ? '' : `${Math.floor(h.ult)}%`);
+  put(PADS.ult.children[2], 'textContent', '필살기');
   PADS.ult.classList.toggle('off', !on); PADS.ult.classList.toggle('full', full);
   shade01(PADS.ult, on ? 1 - h.ult / ULT_COST() : 0);
 }
 
 addEventListener('resize', placePads);
 // 손가락이 닿으면 터치로, 키보드를 누르면 키보드로 바뀐다
+// 휴대폰과 태블릿은 어쩌다 들어온 글쇠 하나에 단추를 잃지 않게, 이동 글쇠를 2초 안에 세 번 눌러야 바꾼다
+const fingers = matchMedia('(pointer: coarse)').matches;
+let typed = [];
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(true); }, true);
-addEventListener('keydown', e => { if (e.code && !/^(Audio|Volume|Browser|Power)/.test(e.code)) setTouch(false); }, true);
+addEventListener('keydown', e => {
+  if (!touchOn || !e.code || /^(Audio|Volume|Browser|Power)/.test(e.code)) return;
+  if (fingers) {
+    if (e.repeat || !/^(Key[WASD]|Arrow)/.test(e.code)) return;
+    typed = [...typed.filter(t => e.timeStamp - t < 2000), e.timeStamp];
+    if (typed.length < 3) return;
+    typed = [];
+  }
+  setTouch(false);
+}, true);
 addEventListener('blur', releasePads);
 addEventListener('gesturestart', e => e.preventDefault()); // 아이폰의 두 손가락 확대
 document.addEventListener('visibilitychange', () => { // 전화가 오거나 다른 앱으로 가면 멈춘다
@@ -126,4 +173,4 @@ document.addEventListener('visibilitychange', () => { // 전화가 오거나 다
   if (touchOn && !paused && campEl.hidden && !talking && !asking && !film && (V || S && !S.over)) openPause();
 });
 placePads();
-if (matchMedia('(pointer: coarse)').matches) setTouch(true); // 손가락이 기본인 기기는 처음부터
+if (fingers) setTouch(true); // 손가락이 기본인 기기는 처음부터

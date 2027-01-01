@@ -265,7 +265,7 @@ function reward(f) {
     if (h.hp > 0) h.hp = Math.min(h.max, h.hp + grow + h.max * .25);
     say(h.x, h.y - 105, `LEVEL UP! Lv.${up.lv}`, '#ffe45a', 20);
     effect(6, h.x, h.y - 40, 150, .7);
-    for (const n of up.unlocked) S.banner = { text: `${h.def.name}: 새 기술 「${h.def.skills[n].name}」 (${['K', 'L', 'I'][n]} 키)`, t: 3 };
+    for (const n of up.unlocked) S.banner = { text: `${h.def.name}: 새 기술 「${h.def.skills[n].name}」${touchOn ? '' : ` (${['K', 'L', 'I'][n]} 키)`}`, t: 3 };
     if (TRAIT_LEVEL.some(lv => lv > h.lvWas && lv <= up.lv)) S.banner = { text: `${h.def.name}: 새 특성을 고를 수 있다 — 마을 천막`, t: 3.4 };
     sfx('level');
   }
@@ -792,9 +792,8 @@ function updateTerrain(dt) {
   S.pools = S.pools.filter(p => p.t > 0);
 }
 function follow(k) {
-  const me = leader();
-  S.camx += (clamp(me.x - worldW() / 2, 0, MAP_W - worldW()) - S.camx) * k;
-  S.camy += (clamp(me.y - 30 - worldH() / 2, 0, MAP_H - worldH()) - S.camy) * k;
+  const me = leader(), [x, y] = camAt(me.x, me.y - 30);
+  S.camx += (x - S.camx) * k; S.camy += (y - S.camy) * k;
 }
 
 // ── 한 프레임 ──
@@ -1088,10 +1087,10 @@ function drawPointer() {
   if (S.over || S.choice) return;
   const goals = S.room !== 'side' && !isLit() ? taskGoals() : [...portals(), ...propsHere().filter(p => p.kind === 'tale').map(p => ({ x: p.x, y: p.y, label: taleOf(p.tale).label }))];
   for (const p of goals) {
-    const x = (p.x - S.camx) * Z, y = (p.y - S.camy) * Z, top = 150, low = VH - 150;
-    if (x > 30 && x < VW - (y < 250 ? 260 : 30) && y > 40 && y < VH - 120) continue;
+    const x = (p.x - S.camx) * Z, y = (p.y - S.camy) * Z, top = 150, low = VH - (stacked() ? (padHigh() + 24) * unit() : 150);
+    if (x > 30 && x < VW - (y < 250 ? 260 : 30) && y > 40 && y < VH - 120 && !underPad(x, y)) continue; // 단추에 가린 목표도 화살표로 알린다
     let ex = clamp(x, 70, VW - 70); const ey = clamp(y, x > VW - 300 ? 290 : top, low);
-    if (touchOn && ey > VH - 240 * unit() * padScale()) { const w = 200 * unit() * padScale(); ex = leftHand() ? Math.max(ex, w) : Math.min(ex, VW - w); } // 단추에 가리지 않게
+    if (touchOn && ey > VH - 240 * unit() * padScale()) { const w = 200 * unit() * padScale(), s = 180 * unit(); ex = leftHand() ? clamp(ex, w, VW - s) : clamp(ex, s, VW - w); } // 단추와 스틱에 가리지 않게
     const a = Math.atan2(y - ey || y - VH / 2, x - ex || x - VW / 2);
     ctx.save(); ctx.translate(ex, ey);
     glow(0, 0, 34, '#000', .7); gem(ctx, 0, 0, 9, '#c8323a'); ctx.rotate(a);
@@ -1251,8 +1250,8 @@ function partyCard(row, name, lv, x, y, w, o) {
   ctx.save(); rr(ctx, x + 7, y + 7, 44, 44, 3); ctx.clip();
   const g = ctx.createLinearGradient(0, y, 0, y + 58); g.addColorStop(0, '#3b4460'); g.addColorStop(1, '#10121b'); ctx.fillStyle = g; ctx.fillRect(x, y, 60, 60);
   ctx.globalAlpha = o.dead ? .3 : 1;
-  const own = ANIMATED.has(row);
-  ctx.drawImage(own ? img.anim[row] : img.heroes, 47 * SS, (own ? 0 : row * FH * SS) + 6 * SS, 56 * SS, 56 * SS, x + 5, y + 6, 48, 48);
+  const f = headOf('heroes', row), s = 46; // 얼굴을 액자 가운데에 둔다
+  ctx.drawImage(f.pic, (f.x - s / 2) * SS, f.top + Math.max(0, f.y - 5) * SS, s * SS, s * SS, x + 7, y + 7, 44, 44);
   ctx.restore();
   ctx.strokeStyle = 'rgba(214,176,98,.7)'; ctx.lineWidth = 1; rr(ctx, x + 7, y + 7, 44, 44, 3); ctx.stroke();
   if (o.key) keycap(x + 13, y + 49, o.key);
@@ -1310,7 +1309,8 @@ function drawHud() {
     PHASES.forEach((p, i) => { if ((i === 0 || S.tier) && chief.hp > chief.max * p) { ctx.fillStyle = '#ffe9b0'; ctx.fillRect(x + w * p - 1, y - 3, 2, 13); } }); // 여기서 격해진다
     goldText(chief.def.name + (chief.enraged ? ` · ${RAGE[chief.phase]}` : ''), VW / 2, y - 17, 19);
   }
-  if (S.banner.t > 0 && !S.over) ribbon(S.banner.text, VH * (narrow() ? .4 : .34), 27, Math.min(1, S.banner.t * 1.5));
+  if (S.banner.t > 0 && !S.over) ribbon(S.banner.text, S.card < 4.2 ? VH * .4 + 112 : VH * (narrow() ? .4 : .34), 27, // 지역 제목이 떠 있으면 그 아래로
+    Math.min(1, S.banner.t * 1.5));
   if (S.over) {
     ctx.fillStyle = `rgba(4,4,10,${Math.min(.78, S.over.t * 1.2)})`; ctx.fillRect(0, 0, VW, VH);
     const m = Math.floor(S.time / 60), s = String(Math.floor(S.time % 60)).padStart(2, '0'), w = 470, x = VW / 2 - w / 2, y = VH / 2 - 115;
@@ -1332,14 +1332,12 @@ function drawConsole() {
   orb(x + w - 4, y + 50, 43, ok ? h.ult / 100 : 0, GOLDC, t, ok ? (h.ult >= ULT_COST() ? '필살!' : `${Math.floor(h.ult)}%`) : `Lv.${SKILL_LEVEL[2]}`, '필살기');
   keycap(x + w - 4, y + 1, 'I');
   const s = 56, sx = x + w / 2 - (s * 4 + 36) / 2;
-  const swing = (cx, cy) => { ctx.save(); ctx.translate(cx, cy); ctx.rotate(.78); ctx.fillStyle = '#dfe6ee'; ctx.strokeStyle = '#10131a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(3.5, -14); ctx.lineTo(3.5, 7); ctx.lineTo(-3.5, 7); ctx.lineTo(-3.5, -14); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#d6a850'; ctx.fillRect(-9, 7, 18, 4); ctx.fillStyle = '#6b4424'; ctx.fillRect(-2, 11, 4, 9); ctx.restore(); };
-  const roll = (cx, cy) => { ctx.strokeStyle = '#a8e0ff'; ctx.lineCap = 'round'; for (let i = 0; i < 3; i++) { ctx.globalAlpha = 1 - i * .28; ctx.lineWidth = 4 - i; ctx.beginPath(); ctx.moveTo(cx - 5 - i * 7, cy - 11); ctx.lineTo(cx + 6 - i * 7, cy); ctx.lineTo(cx - 5 - i * 7, cy + 11); ctx.stroke(); } ctx.globalAlpha = 1; };
-  slot(sx, y + 18, s, { key: 'J', name: '공격', on: h.cool <= 0, icon: swing });
+  slot(sx, y + 18, s, { key: 'J', name: '공격', on: h.cool <= 0, icon: iconSwing });
   [0, 1].forEach(n => {
     const k = h.def.skills[n], r = h.ranks[n];
     slot(sx + (n + 1) * (s + 12), y + 18, s, { key: 'KL'[n], name: k.name, fx: k.fx, on: ready(h, n), left: r ? h.cools[n] / cooldown(h, n) : 1, mid: !r ? `Lv.${SKILL_LEVEL[n]}` : h.cools[n] > 0 ? Math.ceil(h.cools[n]) : '' });
   });
-  slot(sx + 3 * (s + 12), y + 18, s, { key: 'Space', name: '구르기', on: h.dashCool <= 0, left: Math.max(0, h.dashCool / rollCool(h)), icon: roll });
+  slot(sx + 3 * (s + 12), y + 18, s, { key: 'Space', name: '구르기', on: h.dashCool <= 0, left: Math.max(0, h.dashCool / rollCool(h)), icon: iconRoll });
 }
 
 // ── 입력과 루프 ──
