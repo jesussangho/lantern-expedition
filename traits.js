@@ -153,7 +153,7 @@ function onRoll(h) {
 }
 // 보호막이 먼저 깎이고, 맞은 만큼 되갚는다. 남은 피해를 돌려준다
 function soak(h, dmg) {
-  dmg *= 1 - Math.min(.6, has(h, 'guard'));
+  dmg *= 1 - Math.min(.6, has(h, 'guard') + lasting(h.vow));
   const held = Math.min(h.shield || 0, dmg);
   if (held) { h.shield -= held; say(h.x, h.y - 100, '보호막', '#8fd8ff', 13); }
   if (has(h, 'thorns') && !(h.thornCool > 0)) { h.thornCool = .4; effect(5, h.x, h.y - 30, 170, .3); for (const f of within(h.x, h.y, 100)) hurtFoe(f, h.atk * has(h, 'thorns') * power()); }
@@ -166,7 +166,7 @@ function standUp(h) { // 쓰러지는 순간 다시 일어난다
   return true;
 }
 function updateMods(h, dt) {
-  h.ambush -= dt; h.thornCool -= dt; relicTick(h, dt);
+  h.ambush -= dt; h.thornCool -= dt; relicTick(h, dt); sigTick(h, dt);
   if (h.shield > 0 && (h.shieldTime -= dt) <= 0) h.shield = 0;
   if (has(h, 'regen')) h.hp = Math.min(h.max, h.hp + h.max * has(h, 'regen') * dt);
   if (h.trail > 0) { h.trail -= dt; if ((h.trailTick -= dt) <= 0) { h.trailTick = .06; S.flames.push({ x: h.x, y: h.y, t: 2.4, tick: 0, h }); } }
@@ -177,6 +177,7 @@ function updateMods(h, dt) {
   }
 }
 function updateFlames(dt) {
+  updateSignature(dt);
   for (const b of S.bolts) b.t -= dt;
   S.bolts = S.bolts.filter(b => b.t > 0);
   for (const e of S.echoes) if ((e.t -= dt) <= 0) useSkill(e.h, e.n, true);
@@ -191,6 +192,7 @@ function updateFlames(dt) {
   S.flames = S.flames.filter(q => q.t > 0);
 }
 function drawFlames(t) { // 바닥의 불길
+  drawPuddles(t);
   ctx.globalCompositeOperation = 'lighter';
   S.flames.forEach((q, i) => { const a = Math.min(1, q.t * 2); glow(q.x, q.y, 34, '#ff5a1a', .6 * a, .55); for (let n = 0; n < 3; n++) { const k = (t * 1.6 + n / 3 + i * .37) % 1; glow(q.x + Math.sin(i * 2 + n * 2 + t * 4) * 12, q.y - k * 34, 11 * (1 - k) + 2, n ? '#ff9a3c' : '#ffe08a', (1 - k) * a); } });
   ctx.globalCompositeOperation = 'source-over';
@@ -206,6 +208,7 @@ function drawBolts() {
 }
 function drawMods(h, t) { // 보호막과 정령
   if (h.hp <= 0) return;
+  drawSignature(h, t);
   if (h.shield > 0) { ctx.globalCompositeOperation = 'lighter'; glow(h.x, h.y - 36, 52, '#4aa8ff', .35 + .1 * Math.sin(t * 5), 1.15); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = .75; ellipse(h.x, h.y - 36, 36, 46, null, '#a8e0ff'); ctx.globalAlpha = 1; }
   if (h.edge) { ctx.globalCompositeOperation = 'lighter'; glow(h.x, h.y - 40, 46, '#7a5aff', .55 + .25 * Math.sin(t * 9), 1.1); ctx.globalCompositeOperation = 'source-over'; } // 밤이 스민 무기
   if (has(h, 'familiar')) { const x = h.x - 24 + Math.sin(t * 2) * 5, y = h.y - 88 + Math.sin(t * 3.1) * 5; ctx.globalCompositeOperation = 'lighter'; glow(x, y, 20, '#ff9a3c', .9); glow(x, y, 7, '#ffffff', 1); ctx.globalCompositeOperation = 'source-over'; }

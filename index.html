@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <title>등불 원정대</title>
 <style>
+  body { --town: url(assets/maps/0.webp); } body.far { --town: url(assets/maps/20.webp); } /* 창 뒤에 비치는 마을 */
   :root { --gold: #e8c67a; --parch: #efe4c8; --dim: #a9a392; --title: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", serif;
           --stone: linear-gradient(180deg, #6a718055, #14161ebb 30%, #07080eee), url(assets/ui/stone.webp) 0 0 / 260px auto #171a21; }
   * { box-sizing: border-box; margin: 0; }
@@ -22,7 +23,7 @@
   canvas#view { width: 100%; height: 100%; display: block; }
   /* 메뉴 화면 */
   #camp { position: fixed; inset: 0; overflow: auto; padding: 46px 34px 40px; text-align: center; display: flex; flex-direction: column; align-items: center;
-          background: radial-gradient(ellipse at 50% 30%, #0a0c1a88, #04050bf2 78%), url(assets/maps/0.webp) center / cover #05060c; background-attachment: fixed; }
+          background: radial-gradient(ellipse at 50% 30%, #0a0c1a88, #04050bf2 78%), var(--town) center / cover #05060c; background-attachment: fixed; }
   #camp > * { flex: none; }
   #camp[hidden] { display: none; }
   #rim { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; display: none; } #camp:not([hidden]) ~ #rim { display: block; }
@@ -155,6 +156,7 @@
   .hammer .name { animation: hammer .33s 3 ease-out; } @keyframes hammer { from { filter: brightness(2); transform: translateY(5px) scale(.97); } } .broke { animation: broke .5s; } @keyframes broke { 0% { filter: brightness(2.6) saturate(0); } 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
   /* 장비와 재료 아이콘 */
   x-icon { display: block; width: 46px; height: 46px; background-color: #0c0e14; background-repeat: no-repeat; border: 1px solid var(--r); border-radius: 4px; box-shadow: inset 0 0 12px color-mix(in srgb, var(--r) 38%, transparent); }
+  x-icon.veil { display: grid; place-items: center; --r: #5a606c; color: #5a606c; font-size: 22px; }
   .item > x-icon, .slot > x-icon { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); } .kit .item:has(> x-icon), .kit .slot:has(> x-icon) { position: relative; padding-left: 65px; min-height: 66px; }
   .lost > x-icon { width: 76px; height: 76px; margin: 0 auto 8px; } .anvil .name:has(> x-icon) { position: relative; text-align: left; padding-left: 92px; min-height: 84px; } .anvil .name:has(> x-icon) .pips { margin-left: 0; } .name > x-icon { position: absolute; left: 4px; top: 50%; width: 74px; height: 74px; transform: translateY(-50%); } .picks x-icon, .needs x-icon, .tools x-icon { display: inline-block; width: 28px; height: 28px; vertical-align: middle; margin-right: 7px; }
   @media (prefers-reduced-motion: reduce) { .struck .name, .hammer .name, .broke, .name.shine h3 { animation: none; } }
@@ -274,7 +276,7 @@
 <div id="loading"><b>등불에 불을 붙이는 중…</b><u><s></s></u></div>
 <script>
   // 파일을 차례로 읽는다. 서버가 연결을 끊어도 몇 번 다시 시도한다
-  const loadNote = v => { document.querySelector('#loading s').style.width = v * 100 + '%'; };
+  const loadNote = v => { const bar = document.querySelector('#loading s'); if (bar) bar.style.width = Math.min(1, v) * 100 + '%'; }; // 시작한 뒤에 더 받는 그림도 있다
   const readScript = (src, tries = 6) => new Promise((ok, fail) => {
     const s = document.createElement('script');
     s.onload = ok; s.src = src;
@@ -282,7 +284,7 @@
     document.body.append(s);
   });
   (async () => {
-    for (const n of ['maps', 'data', 'traits', 'art', 'sound', 'game', 'tactics', 'boons', 'paths', 'events', 'night', 'bag', 'relics', 'forging', 'craft', 'star', 'progress', 'story', 'village', 'transfer', 'cinema', 'auto', 'doze', 'away', 'touch']) await readScript(n + '.js');
+    for (const n of ['maps', 'data', 'traits', 'art', 'sound', 'game', 'tactics', 'boons', 'paths', 'events', 'night', 'bag', 'relics', 'signature', 'forging', 'craft', 'star', 'progress', 'story', 'dalon', 'village', 'transfer', 'cinema', 'auto', 'doze', 'away', 'touch']) await readScript(n + '.js');
     await boot();
     document.getElementById('loading').remove();
   })().catch(e => { console.error(e); document.querySelector('#loading b').textContent = '불러오지 못했습니다. 새로고침해 주세요.'; });

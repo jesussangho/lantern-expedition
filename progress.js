@@ -2,7 +2,8 @@
 // 성장(레벨·스킬·장비·동료)과 저장, 지역 사이의 야영지 화면.
 
 const SAVE_KEY = 'lantern-save-v1';
-const MAX_LEVEL = 30;
+const BASE_LEVEL = 30, FAR_LEVEL = 60;   // 최고 레벨. 달온에 닿으면 뒤의 것으로 풀린다
+const topLevel = () => save?.flags?.dalon ? FAR_LEVEL : BASE_LEVEL;
 const SKILL_LEVEL = [1, 3, 6];   // 기술이 열리는 레벨
 const MAX_RANK = 5;
 const STARTERS = [0, 1, 2, 3];   // 처음 고를 수 있는 캐릭터
@@ -31,7 +32,7 @@ const PIPS = 9;
 const GLEAM = { 7: ['#ff8a2a', '주황빛'], 8: ['#3fa0ff', '파란빛'], 9: ['#b45cff', '보랏빛'] }; // 이 강화 수치부터 빛이 난다. 9강 위로는 계속 보랏빛
 const gleamAt = plus => GLEAM[Math.min(9, plus || 0)];
 
-const xpNeed = lv => Math.round(30 + 25 * Math.pow(lv - 1, 1.6));
+const xpNeed = lv => Math.round((30 + 25 * Math.pow(lv - 1, 1.6)) * (lv < BASE_LEVEL ? 1 : 4)); // 난이도 조절: 달온에서 오르는 레벨은 네 배가 든다
 const newRecord = lv => ({ lv, xp: 0, spent: [0, 0, 0], traits: [null, null, null], gear: {} });
 const persist = () => { if (save) save.at = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* 저장 불가 환경 */ } };
 function loadSave() {
@@ -46,7 +47,7 @@ function upgradeSave() {
   save.flags ??= { met: !!save.cleared[0] };
   for (const rec of Object.values(save.heroes)) rec.traits ??= [null, null, null];
   save.mats = { ...Object.fromEntries(Object.keys(MATS).map(k => [k, 0])), ...save.mats }; // 제작 재료
-  save.recipes ??= {}; save.deeds ??= { dragon: save.cleared[5] ? 1 : 0, chest: 0 }; // 찾은 유일 제작법과 그 실마리
+  save.recipes ??= {}; save.deeds ??= { dragon: save.cleared[5] ? 1 : 0, chest: 0 }; save.deeds.chiefs ??= {}; // 찾은 유일 제작법과 그 실마리
   save.star ??= { lv: 0, xp: 0, spent: {} }; // 별빛 레벨
   save.craftFails ??= {}; // 등급마다 이어서 실패한 횟수
   if (!save.sixGrades) { // 등급이 셋이던 저장을 한 번만 바꾼다: 낡은→일반, 빼어난→고급, 전설의→전설
@@ -85,10 +86,10 @@ function gainXp(amount, starScale = 1) { // starScale: 별빛으로 바뀔 때�
   const ups = [], shone = gainStar(amount * starScale);
   for (const id in save.heroes) {
     const rec = save.heroes[id];
-    if (rec.lv >= MAX_LEVEL) continue;
+    if (rec.lv >= topLevel()) continue;
     rec.xp += amount * (save.party.includes(+id) ? 1 : .5);
     let gained = 0;
-    while (rec.lv < MAX_LEVEL && rec.xp >= xpNeed(rec.lv)) { rec.xp -= xpNeed(rec.lv); rec.lv++; gained++; }
+    while (rec.lv < topLevel() && rec.xp >= xpNeed(rec.lv)) { rec.xp -= xpNeed(rec.lv); rec.lv++; gained++; }
     if (gained) ups.push({ id: +id, lv: rec.lv, unlocked: [0, 1, 2].filter(n => SKILL_LEVEL[n] > rec.lv - gained && SKILL_LEVEL[n] <= rec.lv) });
   }
   if (ups.length || shone) persist();
@@ -111,7 +112,7 @@ function rollRarity() {
 }
 // fix: 제작할 때 정해진 것 { rarity, slot, main, extra, effects, relic, for }. 없는 것은 무작위로 정한다
 function makeItem(level, minRarity = 0, fix = {}) {
-  level = Math.min(MAX_LEVEL, level);
+  level = Math.min(topLevel(), level);
   const rarity = fix.rarity ?? Math.max(minRarity, rollRarity());
   const slot = fix.slot ?? Object.keys(SLOTS)[(Math.random() * 3) | 0];
   const main = fix.main ?? mainOf(slot, CHARM_MAINS[(Math.random() * 3) | 0]);
@@ -143,9 +144,10 @@ function addItem(it) {
 }
 function equip(heroId, itemId) {
   const it = save.items.find(i => i.id === itemId);
+  if (!canWear(heroId, it)) return;
   const mine = save.heroes[heroId].gear[it.slot];
-  for (const rec of Object.values(save.heroes)) if (rec.gear[it.slot] === itemId) { // 남이 끼던 것이면 쓰던 것과 맞바꾼다
-    if (mine) rec.gear[it.slot] = mine; else delete rec.gear[it.slot];
+  for (const [id, rec] of Object.entries(save.heroes)) if (rec.gear[it.slot] === itemId) { // 남이 끼던 것이면 쓰던 것과 맞바꾼다
+    if (mine && canWear(id, save.items.find(i => i.id === mine))) rec.gear[it.slot] = mine; else delete rec.gear[it.slot];
   }
   save.heroes[heroId].gear[it.slot] = itemId;
   persist();
@@ -162,7 +164,7 @@ function autoEquip() {
   const order = [...save.party, ...Object.keys(save.heroes).map(Number).filter(id => !save.party.includes(id))];
   for (const slot in SLOTS) {
     const pool = save.items.filter(i => i.slot === slot).sort((a, b) => itemScore(b) - itemScore(a));
-    order.forEach((id, n) => { if (pool[n]) save.heroes[id].gear[slot] = pool[n].id; });
+    for (const id of order) { const n = pool.findIndex(i => canWear(id, i)); if (n >= 0) save.heroes[id].gear[slot] = pool.splice(n, 1)[0].id; }
   }
   persist();
 }
@@ -188,7 +190,7 @@ function recruit(id) {
   detail = id;
   persist();
 }
-const unlocked = i => i === 0 || !!save.cleared[i - 1];
+const unlocked = i => i === 0 || !!save.cleared[i - 1] && (i < HOME || !!save.flags.dalon);
 
 // ── 야영지 화면 ──
 const campEl = document.getElementById('camp');
@@ -197,11 +199,15 @@ const portrait = id => `<canvas class="face${shine(gleamOf(id))}" width="${FW * 
 const pct = v => `${Math.round(v * 1000) / 10}%`;
 const itemText = it => Object.entries(it.stats).map(([k, v]) => `${STAT_NAME[k]} +${pct(v * plusScale(it))}`).join(', ');
 // 아이콘. 장비 시트의 칸은 HEROES 순서, 재료 시트의 칸은 MATS 다음 TOOLS 순서다
-const ICON_COLS = { weapon: 5, armor: 5, charm: 5, mats: 4 }, NO_OWNER = { weapon: 0, armor: 2, charm: 3 }; // 아무도 끼지 않았으면 이 직업의 그림
-const icon = (sheet, n, color) => { const cols = ICON_COLS[sheet], x = n % cols, y = n / cols | 0; return `<x-icon aria-hidden="true" style="--r:${color};background-image:url(assets/icons/${sheet}.webp);background-size:${cols * 100}% 400%;background-position:${x / (cols - 1) * 100}% ${y / 3 * 100}%"></x-icon>`; };
-const gearIcon = (it, who = lookOf(it)) => icon(it.slot, gearCell(it.slot, it.relic ? null : who), RARITY[it.rarity].color);
-const gearCell = (slot, who) => HEROES[who] ? +who : NO_OWNER[slot];
-const matIcon = k => icon('mats', [...Object.keys(MATS), ...Object.keys(TOOLS)].indexOf(k), (MATS[k] || TOOLS[k]).color);
+// 유일 시트는 누구나 끼는 RELICS 순서, 그다음 아무도 끼지 않은 무기·갑옷·부적의 기본 그림이다
+const ICON_GRID = { weapon: [5, 4], armor: [5, 4], charm: [5, 4], mats: [4, 4], mats2: [6, 2], relic: [3, 3], classrelic: [5, 4] }; // 시트의 열과 행
+const icon = (sheet, n, color) => { const [cols, rows] = ICON_GRID[sheet], x = n % cols, y = n / cols | 0; return `<x-icon aria-hidden="true" style="--r:${color};background-image:url(assets/icons/${sheet}.webp);background-size:${cols * 100}% ${rows * 100}%;background-position:${x / (cols - 1) * 100}% ${y / (rows - 1) * 100}%"></x-icon>`; };
+const gearIcon = (it, who = lookOf(it)) => icon(...gearCell(it.slot, who, it.relic), RARITY[it.rarity].color);
+const gearCell = (slot, who, relic) => relic ? relicCell(relic) : HEROES[who] ? [slot, +who] : ['relic', SHARED_RELICS + Object.keys(SLOTS).indexOf(slot)]; // [시트, 칸]
+const relicCell = id => { const n = RELICS.findIndex(r => r.id === id); return n < SHARED_RELICS ? ['relic', n] : ['classrelic', RELICS[n].who]; };
+// 달온 재료 시트(mats2)는 윗줄부터 지역 재료 여섯, 그다음 전리품 여섯이다
+const matIcon = k => MATS[k]?.region >= HOME ? icon('mats2', MATS[k].region - HOME + (MATS[k].kind === 'trophy' ? 6 : 0), MATS[k].color)
+  : icon('mats', [...Object.keys(MATS).filter(m => !(MATS[m].region >= HOME)), ...Object.keys(TOOLS)].indexOf(k), (MATS[k] || TOOLS[k]).color);
 const uniqueLine = it => uniquesOf(it).map(u => `<em class="uniq">✦ ${effectText(u[2])}</em>`).join('') + (relicOf(it) ? `<em class="uniq relic">❖ ${effectText(relicOf(it).fx)}</em>` : '');
 // 이름은 저장하지 않고 그때그때 짓는다: 앞말 + 낀 사람의 직업에 맞는 이름. 아무도 끼지 않았으면 만들 때 고른 직업, 그것도 없으면 부위 이름이 온다
 const lookOf = it => ownerOf(it.id) ?? it.for;
@@ -260,30 +266,30 @@ function renderCamp() {
   renderKit();
 }
 function nightCard() {
-  if (!nightOpen()) return '';
+  if (!nightOpen() || here() !== TOWNS.haeon) return '';
   const d = save.night;
   return `<button class="region now night" data-act="night"><img src="assets/maps/17.webp" alt=""><div><i>드래곤이 떠난 뒤</i><b>끝없는 밤</b>
     <span>${d ? `${nightName(d.n)}${d.ready ? '의 처음' : ' 앞의 모닥불'}부터 이어 간다 · ${d.party.map(id => HEROES[id].name).join(' · ')}` : `여섯 지역을 쉬지 않고 잇는다 · 쓰러지면 그 자리에서 끝난다 · 권장 Lv.${nightLevel(1)}부터`}</span></div></button>`;
 }
 function renderMap() {
-
-  const map = REGIONS.map((r, i) => `
+  const { first, count } = here(), far = first >= HOME;
+  const map = REGIONS.slice(first, first + count).map((r, n) => { const i = first + n; return `
     <button class="region${save.cleared[i] ? ' done' : unlocked(i) ? ' now' : ''}" data-act="go" data-id="${i}" ${unlocked(i) ? '' : 'disabled'}>
       <img src="assets/maps/${r.rooms[2][0]}.webp" alt="">
       <i>${ROMAN[i]}</i><b>${unlocked(i) ? r.name : '???'}</b>
       <span>권장 Lv.${r.level} ${save.cleared[i] ? '· 정복함' : unlocked(i) ? '· 도전' : '· 잠김'}</span>
-    </button>`).join('');
+    </button>`; }).join('');
 
   const team = save.party.map(id => `${HEROES[id].name} Lv.${save.heroes[id].lv}`).join(' · ');
-  campEl.innerHTML = `<h1>모험 지도</h1><p>출전: ${team}<br>원정 중 ${touchOn ? '멈춤 단추' : 'Esc'}로 멈추거나 돌아올 수 있습니다 · 쓰러져도 경험치와 장비는 남습니다</p>
+  campEl.innerHTML = `<h1>모험 지도</h1><p>출전: ${team}<br>원정 중 ${touchOn ? '멈춤 단추' : 'Esc'}로 멈추거나 돌아올 수 있습니다 · 쓰러져도 경험치와 장비는 남습니다${far ? '<br>더 먼 바다는 아직 그려지지 않았습니다' : ''}</p>
     <div class="atlas">${nightCard()}${map}</div>${closeButton}`;
 }
 
 // ── 원정대 정비: 왼쪽은 명단, 오른쪽은 고른 동료의 장비·스킬·특성 ──
 const benchIds = () => Object.keys(save.heroes).map(Number).filter(id => !save.party.includes(id));
 const wornBy = (rec, slot) => save.items.find(i => i.id === rec.gear[slot]);
-const spareItems = slot => save.items.filter(i => i.slot === slot && ownerOf(i.id) === undefined).sort((a, b) => itemScore(b) - itemScore(a));
-const hasBetter = (rec, slot) => { const best = spareItems(slot)[0], now = wornBy(rec, slot); return !!best && (!now || itemScore(best) > itemScore(now) + 1e-6); };
+const spareItems = (id, slot) => save.items.filter(i => i.slot === slot && canWear(id, i) && ownerOf(i.id) === undefined).sort((a, b) => itemScore(b) - itemScore(a));
+const hasBetter = (id, slot) => { const best = spareItems(id, slot)[0], now = wornBy(save.heroes[id], slot); return !!best && (!now || itemScore(best) > itemScore(now) + 1e-6); };
 const canRankUp = rec => pointsLeft(rec) > 0 && [0, 1, 2].some(n => rankOf(rec, n) > 0 && rankOf(rec, n) < MAX_RANK);
 // 지금 낀 것과 비교한 능력치 변화
 function diffText(it, now) {
@@ -303,7 +309,7 @@ function memberRow(id) {
 function gearTab(rec) {
   const slots = Object.entries(SLOTS).map(([slot, label]) => {
     const it = wornBy(rec, slot);
-    return `<button class="slot${slot === slotOpen ? ' on' : ''}${shine(it?.plus)}" data-act="slot" data-id="${slot}"><small>${label}${hasBetter(rec, slot) ? '<i class="up">▲ 더 좋은 장비 있음</i>' : ''}</small>
+    return `<button class="slot${slot === slotOpen ? ' on' : ''}${shine(it?.plus)}" data-act="slot" data-id="${slot}"><small>${label}${hasBetter(detail, slot) ? '<i class="up">▲ 더 좋은 장비 있음</i>' : ''}</small>
       ${it ? `${gearIcon(it)}<b style="color:${RARITY[it.rarity].color}">${itemName(it)}</b><span>${itemText(it)}</span>${uniqueLine(it)}` : '<b class="none">비어 있음</b>'}</button>`;
   }).join('');
   const now = wornBy(rec, slotOpen);
@@ -311,8 +317,8 @@ function gearTab(rec) {
     return `<button class="item${shine(it.plus)}" data-act="equip" data-id="${it.id}" style="border-left-color:${RARITY[it.rarity].color}">
       ${gearIcon(it, detail)}<b style="color:${RARITY[it.rarity].color}">${itemName(it, detail)}${owner !== undefined ? `<small>${HEROES[owner].name} 착용 중</small>` : ''}</b>
       <span>${itemText(it)}</span>${uniqueLine(it)}<span class="diff">${diffText(it, now)}</span></button>`; };
-  const spare = spareItems(slotOpen);
-  const others = save.items.filter(i => i.slot === slotOpen && i !== now && ownerOf(i.id) !== undefined).sort((a, b) => itemScore(b) - itemScore(a));
+  const spare = spareItems(detail, slotOpen);
+  const others = save.items.filter(i => i.slot === slotOpen && i !== now && canWear(detail, i) && ownerOf(i.id) !== undefined).sort((a, b) => itemScore(b) - itemScore(a));
   const worn = Object.keys(SLOTS).filter(slot => wornBy(rec, slot)).length;
   return `<div class="slots">${slots}</div>
     <div class="bar strip"><b>장비 벗기</b><span class="${worn && !roomToStrip(1) ? 'down' : ''}">${!worn ? '낀 장비가 없습니다' : roomToStrip(now ? 1 : worn) ? '벗은 장비는 가방으로 갑니다' : '가방이 가득해 벗을 수 없습니다'}</span>
@@ -361,7 +367,7 @@ function redraw(html) {
 function renderKit() {
   const rec = save.heroes[detail], st = statsOf(detail), def = HEROES[detail], bench = benchIds();
   const extra = ['haste', 'leech', 'charge'].filter(k => st.gear[k]).map(k => `<span>${STAT_NAME[k]} <b>+${pct(st.gear[k])}</b></span>`).join('');
-  const tabs = [['gear', '장비', Object.keys(SLOTS).some(s => hasBetter(rec, s)) ? '▲' : ''], ['skill', '스킬', canRankUp(rec) ? pointsLeft(rec) : ''], ['trait', '특성', openTraits(rec) || ''], ['star', '별빛', starOpen() && starLeft() || '']];
+  const tabs = [['gear', '장비', Object.keys(SLOTS).some(s => hasBetter(detail, s)) ? '▲' : ''], ['skill', '스킬', canRankUp(rec) ? pointsLeft(rec) : ''], ['trait', '특성', openTraits(rec) || ''], ['star', '별빛', starOpen() && starLeft() || '']];
   redraw(`<header><h1>원정대 정비</h1><span><kbd>Q</kbd> <kbd>E</kbd> 동료 &nbsp; <kbd>1</kbd>~<kbd>4</kbd> 탭</span>${bagButton}${closeButton}</header>
     <div class="cols">
       <section class="list"><h2>출전 ${save.party.length}/${PARTY_SIZE}${save.night ? ' <small>끝없는 밤이 끝날 때까지 바꿀 수 없습니다</small>' : ' <small><span class="long">끌어서</span><span class="short">▲▼로</span> 순서 변경 · 1번이 앞장섭니다</small>'}</h2>${save.party.map(memberRow).join('')}
@@ -370,7 +376,7 @@ function renderKit() {
         <div class="scroll" data-scroll="roster">${bench.map(memberRow).join('') || '<p>지역을 되찾으면 새 동료가 찾아옵니다.</p>'}</div></section>
       <section class="hero">${backButton('<button data-act="step" data-id="-1" aria-label="이전 동료">‹ 이전</button><button data-act="step" data-id="1" aria-label="다음 동료">다음 ›</button>')}<div class="top">${portrait(detail)}<div><h3>${def.name} <em>Lv.${rec.lv}</em></h3>
           <div class="stats"><span>체력 <b>${st.max}</b></span><span>공격력 <b>${Math.round(st.atk)}</b></span>${extra}</div>
-          <u><s ${rec.lv >= MAX_LEVEL ? 'class="starry" ' : ''}style="width:${(rec.lv >= MAX_LEVEL ? starBar() : rec.xp / xpNeed(rec.lv)) * 100}%"></s></u><small>${rec.lv >= MAX_LEVEL ? `최고 레벨 · 별빛 레벨 ${save.star.lv}` : `다음 레벨까지 ${Math.max(0, Math.ceil(xpNeed(rec.lv) - rec.xp))}`}</small></div></div>
+          <u><s ${rec.lv >= topLevel() ? 'class="starry" ' : ''}style="width:${(rec.lv >= topLevel() ? starBar() : rec.xp / xpNeed(rec.lv)) * 100}%"></s></u><small>${rec.lv >= topLevel() ? `최고 레벨 · 별빛 레벨 ${save.star.lv}` : `다음 레벨까지 ${Math.max(0, Math.ceil(xpNeed(rec.lv) - rec.xp))}`}</small></div></div>
         <nav class="four">${tabs.map(([k, label, badge]) => `<button data-act="tab" data-id="${k}" class="${tab === k ? 'on' : ''}">${label}${badge ? `<i>${badge}</i>` : ''}</button>`).join('')}</nav>
         ${tab === 'gear' ? gearTab(rec) : tab === 'skill' ? skillTab(rec, st, def) : tab === 'star' ? starTab() : traitTab(rec)}
       </section>

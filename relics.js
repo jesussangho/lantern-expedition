@@ -9,7 +9,7 @@ const RELICS = [
   { id: 'bell',   slot: 'weapon', name: '침묵의 종',   fx: { hush: 2 },         trophies: ['tusk', 'ring', 'crest'],  how: '리나의 현상 수배를 마친다',      need: 10, count: () => save.bounties,      open: () => nightOpen() },
   { id: 'heart',  slot: 'armor',  name: '용의 심장',   fx: { flare: .8 },       trophies: ['tusk', 'crest', 'drake'], how: '드래곤을 쓰러뜨린다',            need: 3,  count: () => save.deeds.dragon,  open: () => unlocked(5) },
   { id: 'road',   slot: 'armor',  name: '돌아온 길',   fx: { rescue: .4 },      trophies: ['belt', 'eye', 'drake'],   how: '숨은 방의 보물 상자를 연다',     need: 10, count: () => save.deeds.chest,   open: () => true },
-  { id: 'first',  slot: 'charm',  name: '첫 등불',     fx: { lampShield: .25 }, trophies: ['belt', 'tusk', 'ring'],   how: '지역을 모두 되찾는다',           need: 6,  count: () => REGIONS.filter((_, i) => save.cleared[i]).length, open: () => true },
+  { id: 'first',  slot: 'charm',  name: '첫 등불',     fx: { lampShield: .25 }, trophies: ['belt', 'tusk', 'ring'],   how: '지역을 모두 되찾는다',           need: 6,  count: () => save.cleared.slice(0, HOME).filter(Boolean).length, open: () => true },
   { id: 'dawn',   slot: 'charm',  name: '새벽',        fx: { ultShare: .2 },    trophies: ['belt', 'eye', 'drake'],   how: '끝없는 밤을 이어서 넘긴다',      need: 12, count: () => save.nightBest,     open: () => nightOpen() },
 ];
 const relicOf = it => it?.relic && RELICS.find(r => r.id === it.relic);
@@ -24,7 +24,7 @@ function tellRecipe() { // 다른 알림이 끝난 뒤에 하나씩 알린다
   const r = RELICS.find(r => save.recipes[r.id] === 'new');
   if (!r) return;
   save.recipes[r.id] = 'told'; persist();
-  V.toast = { text: `유일 제작법을 찾았다: 「${r.name}」 — 대장장이 브론`, t: 4.5 }; sfx('bless');
+  V.toast = { text: `유일 제작법을 찾았다: 「${r.name}」 — ${here().spots.find(s => s.id === 'smith').label}`, t: 4.5 }; sfx('bless');
 }
 const freshRecipe = () => RELICS.some(r => relicKnown(r) && save.recipes[r.id] !== 'seen');
 const sawRecipe = r => { if (relicKnown(r) && save.recipes[r.id] !== 'seen') { save.recipes[r.id] = 'seen'; persist(); } };

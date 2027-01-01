@@ -95,9 +95,15 @@ const MONSTERS = [
   M(16, '서큐버스', 85, 11, 85, 1.1, 'shoot'), M(17, '리치', 170, 13, 50, 1.25, 'summon'),
   M(18, '데스나이트', 240, 18, 70, 1.35, 'walk'), M(19, '다크 드래곤', 2600, 26, 45, 2.8, 'boss'),
 ];
+// 달온의 몬스터는 그림 시트가 따로 있고(monsters2), 번호는 20 + 행이다
+const FAR = 20, M2 = (...a) => { MONSTERS[FAR + a[0]] = { ...M(...a), sheet: 'monsters2' }; };
+M2(0, '방패 게', 150, 15, 78, 1.05, 'walk');
+M2(1, '익사한 선원', 135, 16, 66, 1, 'walk');
 
 // 지역: 등불 두 개를 밝히면 정복. 두 번째 등불은 수호자가 지킨다. dragon 은 마지막에 드래곤이 나온다.
 const G = (row, name, hp, dmg, speed, scale) => ({ row, name, hp, dmg, speed, scale }); // 공격 순서는 tactics.js 의 SCRIPTS
+const HOME = 6; // 해온 쪽 지역의 수. 이 번호부터는 배를 타고 가는 달온의 지역이다
+// hard: [체력, 피해, 경험치] 를 더 곱한다. 레벨만으로는 별빛과 좋은 장비를 갖춘 원정대에게 쉬워서 달온의 지역에 둔다
 const REGIONS = [
   { name: '속삭이는 들판', level: 1,  foes: [0, 1, 2],     rooms: [[5, '들판 갈림길'], [2, '물가 마을 터'], [6, '속삭이는 숲']], side: [4, '버려진 오두막'], trap: null,
     
@@ -117,4 +123,6 @@ const REGIONS = [
   { name: '용의 둥지',     level: 18, foes: [8, 16, 11, 18], rooms: [[14, '화산 지대'], [19, '심연의 계곡'], [17, '마왕의 성']], side: [13, '얼어붙은 보물고'], trap: 'fire',
     dragon: true,
     guardian: null },
+  { name: '난파선 해안',   level: 30, foes: [20, 21, 12, 6], rooms: [[21, '떠밀려 온 모래톱'], [22, '부서진 갑판'], [23, '선장의 동굴']], side: [11, '밀수꾼의 굴'], trap: 'tide', hard: [2.5, 3, 1.5],
+    guardian: { ...G(7, '유령 선장', 2000, 24, 82, 1.9), sheet: 'monsters2', type: FAR + 7, ghost: true } },
 ];

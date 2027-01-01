@@ -17,10 +17,14 @@ const ENDING = { music: 'dawn', shots: [
   { map: 5, from: [420, 470, 1.35], to: [600, 380, 1.15], dur: 7.5, tone: 'gold', party: true, lines: ['그리고 돌아오는 길.', '불은 혼자 타지 않았다.'] },
   { map: 0, from: [520, 420, 1.1], to: [520, 360, 1.3], dur: 24, tone: 'gold', credits: true, lines: [] },
 ] };
+const VOYAGE = { music: 'harbor', shots: [ // 달온으로 가는 첫 뱃길
+  { map: 21, from: [260, 90, 1.6], to: [420, 130, 1.25], dur: 7, tone: 'night', lines: ['해온의 아침을 등지고', '이틀 밤을 저었다.'] },
+  { map: 20, from: [800, 90, 1.9], to: [760, 130, 1.3], dur: 7.5, tone: 'night', light: [790, 85], lines: ['등대는 켜져 있는데', '하늘에 달이 없었다.'] },
+] };
 // 우두머리의 별명과 첫마디. 지역 순서
 const BOSS_CARD = [['들판을 차지한 자', '등불? 그거 이제 내 장난감이다!'], ['기름 도둑의 우두머리', '주인님께 바칠 기름이다. 썩 꺼져라!'], ['깨어서는 안 될 지기', '잠든 자들이여… 일어나 막아라.'],
-  ['늪의 문을 지키는 눈', '……!'], ['맹세를 저버린 영웅', '돌아가라. 나도 한때는 빛을 믿었다.'], ['등불을 삼킨 어둠', '마지막 불씨가 제 발로 걸어왔구나.']];
-const ROMAN = ['제 1 장', '제 2 장', '제 3 장', '제 4 장', '제 5 장', '마지막 장'];
+  ['늪의 문을 지키는 눈', '……!'], ['맹세를 저버린 영웅', '돌아가라. 나도 한때는 빛을 믿었다.'], ['등불을 삼킨 어둠', '마지막 불씨가 제 발로 걸어왔구나.'], ['항구를 찾지 못한 배의 주인', '달이 없어 길을 잃었다. 너희가 가져갔느냐.']];
+const ROMAN = ['제 1 장', '제 2 장', '제 3 장', '제 4 장', '제 5 장', '마지막 장', '달온 · 제 1 장'];
 
 let film = null;
 function playFilm(def, done) {
@@ -46,8 +50,10 @@ function bars(h) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, h); ctx.fillRe
 function panorama(n, [x, y, zoom]) {
   const pic = img.maps[n], k = Math.max(VW / 1056, VH / 752) * zoom, w = 1056 * k, h = 752 * k;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(pic, clamp(VW / 2 - x * k, VW - w, 0), clamp(VH / 2 - y * k, VH - h, 0), w, h);
+  const left = clamp(VW / 2 - x * k, VW - w, 0), top = clamp(VH / 2 - y * k, VH - h, 0);
+  ctx.drawImage(pic, left, top, w, h);
   ctx.imageSmoothingQuality = 'low';
+  return (px, py) => [left + px * k, top + py * k, k]; // 지도의 자리를 화면의 자리로
 }
 function embers(t, n, color, rise = 1) { // 떠오르는 불티
   ctx.globalCompositeOperation = 'lighter';
@@ -62,11 +68,12 @@ function drawFilm() {
   ctx.setTransform(R, 0, 0, R, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, VW, VH);
   const shakeIt = film.roared && t < s.roar + 1.3 && volume.shake ? rand(-5, 5) : 0;
   ctx.save(); ctx.translate(shakeIt, shakeIt * .6);
-  panorama(s.map, s.from.map((v, i) => v + (s.to[i] - v) * e));
+  const at = panorama(s.map, s.from.map((v, i) => v + (s.to[i] - v) * e));
   const [c, a] = TONES[s.tone];
   if (s.tone === 'gold') { ctx.globalCompositeOperation = 'lighter'; glow(VW * .78, VH * .12, VW * .7, '#ffb050', .5); ctx.globalCompositeOperation = 'source-over'; }
   else { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = s.tone === 'night' ? '#5468b8' : '#c86a5a'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; }
   ctx.globalAlpha = a; ctx.fillStyle = c; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1;
+  if (s.light) { const [x, y, z] = at(...s.light); ctx.globalCompositeOperation = 'lighter'; glow(x, y, 150 * z * flicker(t, 1), FIRE, .6); glow(x, y, 34 * z, '#ffe9a8', .9); ctx.globalCompositeOperation = 'source-over'; } // 등대 불빛
   if (s.lamp) { ctx.globalCompositeOperation = 'lighter'; glow(VW / 2, VH * .52, VW * .34 * flicker(t, 1), FIRE, .75); ctx.globalCompositeOperation = 'source-over'; drawLantern(VW / 2, VH * .66, 2.1, true, t); }
   const cast = s.party ? save.party.map((id, i) => ['heroes', HEROES[id].row, .28 + i * .11, .8 + (i % 2) * .03, 2.2, { dir: 3, walk: true, go: .022 }]) : s.cast || [];
   for (const [sheet, row, x, y, sc, o] of cast) {
@@ -91,7 +98,7 @@ function drawCredits(t) { // 아래에서 위로 흐르는 맺음말
   const st = save.stats, min = Math.floor(st.time / 60), rows = [
     ['등불 원정대', 46], ['', 20], ['— 백 일 만의 아침을 가져온 사람들 —', 17], ['', 8],
     ...Object.keys(save.heroes).map(id => [`${HEROES[id].name}   Lv.${save.heroes[id].lv}`, 21]),
-    ['', 20], ['— 길에서 만난 사람들 —', 17], ['', 8], ...Object.values(PEOPLE).map(([name]) => [name, 18]),
+    ['', 20], ['— 길에서 만난 사람들 —', 17], ['', 8], ...Object.entries(PEOPLE).filter(([id, p]) => p[2] === 'npc1' && id !== 'boat').map(([, p]) => p).map(([name]) => [name, 18]),
     ['', 20], ['— 여정 —', 17], ['', 8], [`모험한 시간  ${min}분`, 18], [`물리친 몬스터  ${st.kills}마리`, 18], [`다시 일어선 횟수  ${st.falls}번`, 18],
     ['', 30], ['불은 혼자 타지 않는다.', 28], ['', 10], ['끝', 40]];
   const w = Math.min(VW, 620), g = ctx.createLinearGradient(VW / 2 - w / 2, 0, VW / 2 + w / 2, 0); // 글자 뒤를 어둡게 받친다
@@ -117,7 +124,7 @@ function showTitle() {
   titleEl.hidden = false;
   const some = save && Object.keys(save.heroes).length;
   titleEl.innerHTML = `<div class="logo"><small>THE LANTERN EXPEDITION</small><h1>등불 원정대</h1><p>불은 혼자 타지 않는다</p></div>
-    <nav>${some ? `<button class="main" data-t="go">이어하기<span>${HEROES[save.party[0]].name} Lv.${save.heroes[save.party[0]].lv} · 되찾은 등불 ${save.cleared.filter(Boolean).length}/${REGIONS.length}</span></button>` : ''}
+    <nav>${some ? `<button class="main" data-t="go">이어하기<span>${HEROES[save.party[0]].name} Lv.${save.heroes[save.party[0]].lv} · 되찾은 등불 ${lampCount(save).replaceAll(' ', '')}</span></button>` : ''}
     <button class="${some ? '' : 'main'}" data-t="new">새로운 모험</button><button data-t="film">${some && save.cleared[5] ? '오프닝 다시 보기' : '오프닝 보기'}</button>
     ${some && save.cleared[5] ? '<button data-t="end">엔딩 다시 보기</button>' : ''}<button data-t="set">설정</button></nav><button class="hush" data-t="mute">소리 ${muteText()}</button>`;
 }
@@ -190,7 +197,7 @@ pauseEl.addEventListener('click', e => {
   if (act === 'left') { volume.left = !volume.left; keepVolume(); placePads(); renderPause(); }
   if (act === 'pad') { volume.pad = (volume.pad + 1) % PAD_SIZES.length; keepVolume(); placePads(); renderPause(); }
   if (act === 'title') { persist(); closePause(); showTitle(); }
-  if (act === 'leave') { if (!leaving) { leaving = true; renderPause(); } else { closePause(); if (S.night) return endNight(); persist(); enterTown(GATE_FRONT); } }
+  if (act === 'leave') { if (!leaving) { leaving = true; renderPause(); } else { closePause(); if (S.night) return endNight(); persist(); enterTown(here().front); } }
 });
 addEventListener('keydown', e => { if (e.code === 'Escape' && paused && !e.repeat) { closePause(); } });
 
@@ -299,7 +306,7 @@ function drawWave() { // 등불이 켜지며 번지는 빛의 고리
 }
 
 // ── 지금 장면에 맞는 음악 ──
-const REGION_SONG = ['field', 'mine', 'grave', 'swamp', 'castle', 'lair'];
+const REGION_SONG = ['field', 'mine', 'grave', 'swamp', 'castle', 'lair', 'shore'];
 function score() {
   if (film) return music(film.music);
   if (S) {
@@ -310,6 +317,6 @@ function score() {
     if (S.mid?.hp > 0) return music('boss');
     return music(REGION_SONG[S.regionId], S.foes.some(f => !f.asleep && (f.hp < f.max || dist(f, leader()) < 380)));
   }
-  if (V) return music(save.cleared[5] ? 'dawn' : 'town');
+  if (V) return music(here().song());
   music('title');
 }

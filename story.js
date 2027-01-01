@@ -1,11 +1,15 @@
 'use strict';
 // 이야기, 대화창, 퀘스트. 대사와 의뢰를 늘릴 때는 이 파일의 표만 고치면 된다.
 
-// 이름: [화면에 보일 이름, heroes 시트의 행]
+// 이름: [화면에 보일 이름, 그림 행, 그림 시트]. npc1 은 해온 사람들로 build_sheet.js 가 만든다
 const PEOPLE = {
-  chief:  ['촌장 에다', 7],     scout: ['정찰병 리나', 8],  smith: ['대장장이 브론', 9],
-  bard:   ['음유시인 오르', 11], child: ['길 잃은 아이 미루', 2], miner: ['갇혔던 광부 덕수', 4],
-  keeper: ['묘지기의 딸 세라', 1], herbal: ['약초꾼 하람', 18], knight: ['도망친 기사 로웬', 13],
+  chief:  ['촌장 에다', 0, 'npc1'],     scout: ['정찰병 리나', 1, 'npc1'],  smith: ['대장장이 브론', 10, 'npc1'],
+  bard:   ['음유시인 오르', 11, 'npc1'], child: ['길 잃은 아이 미루', 2, 'npc1'], miner: ['갇혔던 광부 덕수', 12, 'npc1'],
+  keeper: ['묘지기의 딸 세라', 3, 'npc1'], herbal: ['약초꾼 하람', 13, 'npc1'], knight: ['도망친 기사 로웬', 4, 'npc1'],
+  boat:   ['뱃사공 도하', 14, 'npc1'], // 여기부터 npc2 는 달온 사람들
+  light:  ['등대지기 모라', 0, 'npc2'], mapper: ['지도 제작자 테오', 1, 'npc2'], singer: ['뱃노래꾼 나루', 2, 'npc2'],
+  sailor: ['난파한 선원 보리', 5, 'npc2'], hammer: ['대장장이 가온', 10, 'npc2'], guard: ['경비대장 이레', 11, 'npc2'],
+  inn:    ['여관 주인 솔', 13, 'npc2'], moonkid: ['은빛 머리 아이', 19, 'npc2'],
 };
 
 const INTRO = [
@@ -33,6 +37,9 @@ const CHAPTERS = [
     clear: [['chief', '단장도 이제 쉬겠지. 마지막이네. 용의 둥지로 가게.']] },
   { intro: [['chief', '온 마을이 불씨를 모았네. 반드시 돌아오게.']], meet: null,
     clear: [['chief', '보게나, 해가 뜨네. 백 일 만의 아침일세!'], ['bard', '오늘 일은 내가 노래로 남기지. "혼자 타지 않은 불"이라고.'], ['scout', '그래도 남은 괴물이 많아. 내 현상 수배는 이제부터야.']] },
+  { intro: [['light', '난파선은 모래톱 너머에 있네. 밤마다 갑판에 초록 등이 켜진다더군. 기름을 넣는 사람은 없는데.']],
+    meet: ['sailor', [['sailor', '살았다… 사흘을 돛대 위에 매달려 있었어요.'], ['sailor', '선장님은 죽은 줄 모르세요. 달이 없어서 아직도 항구를 찾고 계세요.'], ['sailor', '포격이 시작되면 세 줄 가운데 한 줄은 꼭 비어요. 그 대포는 제가 바다에 빠뜨렸거든요.']]],
+    clear: [['light', '해안에 불이 들어왔네. 선장도 이제 항구를 찾았겠지.'], ['moonkid', '그 배, 나도 타고 있었어.'], ['light', '…저 아이가 입을 연 건 처음일세.']] },
 ];
 
 // 정찰병의 의뢰. kind: hunt(처치) gather(지역 안에서 줍기)
@@ -43,17 +50,21 @@ const SIDE_QUESTS = [
   { region: 3, kind: 'gather', item: '안개풀', count: 5, title: '해독 약초', desc: '늪에서 안개풀 5포기를 구해 와.' },
   { region: 4, kind: 'hunt',   foe: 11, count: 6, title: '성벽의 눈',     desc: '성채의 가고일 6마리를 부숴 줘.' },
   { region: 5, kind: 'gather', item: '용의 비늘', count: 3, title: '비늘 수집', desc: '둥지에 떨어진 비늘 3개를 가져와.' },
+  { region: 6, kind: 'hunt',   foe: 20, count: 10, title: '집게 치우기',  desc: '해안의 방패 게 10마리를 치워 주시오. 그물이 남아나질 않소.' },
+  { region: 6, kind: 'gather', item: '젖은 항해일지', count: 4, title: '젖은 글씨', desc: '난파선에 흩어진 항해일지 4장을 찾아 주시오. 배에 탄 사람이 몇인지 알아야겠소.' },
 ];
 
 // ── 퀘스트 진행 ──
 const questOf = id => save.quests[id];
 const questReady = q => q && !q.done && q.n >= q.count;
-// 지금 받을 수 있는 의뢰. 모두 끝내고 드래곤을 잡았으면 현상 수배가 계속 나온다
+const askerOf = q => q.region >= HOME ? 'guard' : 'scout'; // 의뢰를 맡긴 사람
+const askerName = q => PEOPLE[askerOf(q)][0].split(' ').pop();
+// 지금 있는 마을에서 받을 수 있는 의뢰. 모두 끝내고 드래곤을 잡았으면 현상 수배가 계속 나온다
 function offeredQuest() {
-  const i = SIDE_QUESTS.findIndex((q, n) => unlocked(q.region) && !save.quests[n]);
+  const i = SIDE_QUESTS.findIndex((q, n) => askerOf(q) === here().scout && unlocked(q.region) && !save.quests[n]);
   if (i >= 0) return { id: i, ...SIDE_QUESTS[i] };
-  if (!save.cleared[5] || save.quests.bounty) return null;
-  const region = (save.bounties * 5 + 2) % REGIONS.length, list = REGIONS[region].foes;
+  if (here() !== TOWNS.haeon || !save.cleared[HOME - 1] || save.quests.bounty) return null;
+  const region = (save.bounties * 5 + 2) % HOME, list = REGIONS[region].foes;
   const foe = list[save.bounties % list.length], count = 10 + Math.min(10, save.bounties * 2);
   return { id: 'bounty', region, kind: 'hunt', foe, count, title: `현상 수배 ${save.bounties + 1}`, desc: `${REGIONS[region].name}의 ${MONSTERS[foe].name} ${count}마리에 현상금이 붙었어.` };
 }

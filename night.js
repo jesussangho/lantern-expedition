@@ -11,10 +11,10 @@ const REROLL = 200;                                   // 축복 다시 뽑기. �
 
 const COUNT = ['첫', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
 const nightName = n => `${COUNT[n - 1] ? `${COUNT[n - 1]} 번째` : `${n}번째`} 밤`;
-const nightOpen = () => !!save?.cleared[REGIONS.length - 1];
-const nightRegion = d => d.order[(d.n - 1) % REGIONS.length];
+const nightOpen = () => !!save?.cleared[HOME - 1];
+const nightRegion = d => d.order[(d.n - 1) % HOME];
 // 한 바퀴: 앞의 다섯 지역은 섞고, 마지막은 늘 용의 둥지
-const nightOrder = () => [...REGIONS.keys()].slice(0, -1).map(i => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(p => p[1]).concat(REGIONS.length - 1);
+const nightOrder = () => [...Array(HOME - 1).keys()].map(i => [Math.random(), i]).sort((a, b) => a[0] - b[0]).map(p => p[1]).concat(HOME - 1);
 
 // ── 시작과 끝 ──
 function departNight() {
@@ -23,7 +23,7 @@ function departNight() {
   save.night = { n: 1, order: nightOrder(), party: [...save.party], boon: [], mods: {}, pet: null, force: 0, rerolls: 0, ult: [], time: 0, xp: 0, loot: 0, ready: true, list: null };
   persist();
   if (save.flags.night) return go();
-  enterTown(GATE_FRONT);
+  enterTown(here().front);
   talk([['chief', '아침은 왔네만, 밤이 다 간 것은 아닐세. 땅 밑에 고인 것이 있어.'], ['chief', '쓰러진 수호자들의 그림자가 아직 그 안을 서성인다네.'], ['bard', '깊이 들어간 만큼 노래해 주지. 돌아와야 노래가 되네만.']],
     () => { save.flags.night = true; persist(); go(); });
 }
@@ -48,7 +48,7 @@ function pitchFire() {
   save.stats.time += o.time - (o.counted || 0);
   Object.assign(d, { n: d.n + 1, boon: [...o.boon], mods: { ...o.tale.mods }, pet: o.tale.pet ? { row: o.tale.pet.row, name: o.tale.pet.name } : null,
     force: o.force, ult: o.party.map(h => h.ult), time: o.time, xp: o.xp, loot: o.loot.length, ready: false, list: null });
-  if ((d.n - 1) % REGIONS.length === 0) d.order = nightOrder();
+  if ((d.n - 1) % HOME === 0) d.order = nightOrder();
   const got = nightTools(d.n - 1);
   persist();
   keys.clear();
@@ -58,7 +58,7 @@ function pitchFire() {
 function endNight() { // 스스로 돌아간다
   const passed = save.night.n - 1;
   save.night = null; persist();
-  enterTown(GATE_FRONT);
+  enterTown(here().front);
   toast(passed ? `밤 ${passed}개를 넘기고 돌아왔다` : '밤을 넘기지 못하고 돌아왔다');
 }
 

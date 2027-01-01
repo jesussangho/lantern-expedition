@@ -49,7 +49,7 @@ function dozeView() {
       <div class="purse"><small>가진 골드</small><strong>${(save?.gold || 0).toLocaleString()}</strong><em>절전 동안 ${signed(nap.gold)}</em></div>
       <dl>${cell('절전', spanText(nap.t))}${cell('정복', `${nap.wins}번`)}${cell('가방', `<span${count >= BAG_LIMIT ? ' class="full"' : ''}>${count}/${BAG_LIMIT}</span>`)}</dl></div>
     <div class="loot"><h3>절전 동안 얻은 것</h3>
-      <dl class="best">${Object.entries(SLOTS).map(([k, label]) => `<div${nap.best[k] ? ' class="on"' : ''}>${icon(k, NO_OWNER[k], RARITY[LEGEND].color)}<dt>전설 ${label}</dt><dd>${nap.best[k] || 0}</dd></div>`).join('')}</dl>
+      <dl class="best">${Object.entries(SLOTS).map(([k, label]) => `<div${nap.best[k] ? ' class="on"' : ''}>${icon(...gearCell(k), RARITY[LEGEND].color)}<dt>전설 ${label}</dt><dd>${nap.best[k] || 0}</dd></div>`).join('')}</dl>
       <dl>${[RARE, 1, 0].map(r => cell(RARITY[r].name, nap.items[r] || 0, RARITY[r].color)).join('')}</dl>
       ${nap.recent.length ? `<ul>${nap.recent.map(i => `<li style="color:${RARITY[i.rarity].color}">${i.name}</li>`).join('')}</ul>` : '<p class="none">아직 얻은 장비가 없습니다</p>'}
       ${stuff ? `<p class="stuff">${stuff}</p>` : ''}${melted ? `<p class="none">가방이 넘쳐 ${melted}개를 분해했습니다</p>` : ''}</div>

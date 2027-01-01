@@ -4,8 +4,8 @@ const PARTY_SIZE = 3;
 const LIGHT_TIME = 12;
 const FOE_HP = 1.6;                      // 난이도 조절: 몬스터 체력 배수
 const GUARDIAN_HP = 1.8;                 // 난이도 조절: 수호자 체력 배수
-const foeDmg = () => (1 + .1 * (S.region.level - 1)) * (1 + .1 * S.lit) * (1 + .16 * S.tier);   // 지역 레벨만큼 아프다
-const foeHp = () => FOE_HP * (1 + .15 * (S.region.level - 1)) * (1 + .1 * S.tier);
+const foeDmg = () => (1 + .1 * (S.region.level - 1)) * (1 + .1 * S.lit) * (1 + .16 * S.tier) * (S.region.hard?.[1] || 1);   // 지역 레벨만큼 아프다
+const foeHp = () => FOE_HP * (1 + .15 * (S.region.level - 1)) * (1 + .1 * S.tier) * (S.region.hard?.[0] || 1);
 const bossHp = () => 1 + .2 * S.tier; // 난이도 조절: 뒤 지역 수호자와 드래곤은 더 오래 버틴다
 const hazardScale = () => .5 + .18 * S.tier; // 예고 공격 피해: 뒤 지역일수록 치명적
 
@@ -131,7 +131,7 @@ function updateProps() {
       sfx('pick');
       say(p.x, p.y - 40, `${p.item} 획득`, '#8f8', 18);
       const done = questProgress('gather', p.item);
-      if (done) S.banner = { text: `의뢰 달성: ${done.title} — 리나에게 보고하기`, t: 3 };
+      if (done) S.banner = { text: `의뢰 달성: ${done.title} — ${askerName(done)}에게 보고하기`, t: 3 };
       persist();
     } else {
       talk(p.lines, () => {
@@ -170,7 +170,7 @@ function populate(n) {
 const AFFIXES = {
   swift: ['날쌘', '#5ad0ff'], blast: ['폭발하는', '#ff7a2a'], tough: ['단단한', '#c8b48a'], blood: ['피를 빠는', '#ff3a5a'],
 };
-const ELITES = [0, 1, 1, 2, 2, 3]; // 지역마다 한 방에 나오는 정예 수
+const ELITES = [0, 1, 1, 2, 2, 3, 3]; // 지역마다 한 방에 나오는 정예 수
 function makeElite(f) {
   const keys_ = Object.keys(AFFIXES), affix = S.tier ? keys_[(Math.random() * keys_.length) | 0] : 'tough';
   f.def = { ...f.def, scale: f.def.scale * 1.3, dmg: f.def.dmg * 1.3, speed: f.def.speed * (affix === 'swift' ? 1.55 : 1) };
@@ -198,6 +198,7 @@ function hurtFoe(f, dmg, from, ult = false, heavy = false) {
   const combo = f.stun > 0 && from; // 기절·빙결한 적은 더 아프게 맞는다
   const crit = !!from && (Math.random() < .1 + has(from, 'crit') || (from.ambush > 0 && has(from, 'ambush') > 0));
   if (from) dmg *= strikeScale(from, f);
+  dmg *= 1 + lasting(f.judged);
   if (f.roar > S.time) dmg *= .15; // 포효하는 동안은 거의 먹히지 않는다
   dmg = big(f) ? guardBoss(f, dmg, from) : QUIRK[f.type]?.hurt?.(f, dmg, from, heavy) ?? dmg;
   if (from) dmg = boonHit(from, f, dmg, heavy);
@@ -228,6 +229,7 @@ function hurtFoe(f, dmg, from, ult = false, heavy = false) {
     S.corpses.push({ ...f, vx: side * rand(180, 320), vy: -rand(200, 340), z: 0, spin: 0, t: .7 });
     sfx('die');
     if (from) onKill(from);
+    sigDeath(f);
     if (f.affix === 'blast') { hazard({ x: f.x, y: f.y, r: 115, delay: .95, frac: .32, fx: 9 }); say(f.x, f.y - 60, '터진다!', '#ffb04a', 18); }
     spreadDot(f);
     boonKill(f);
@@ -251,11 +253,11 @@ function hurtFoe(f, dmg, from, ult = false, heavy = false) {
 // 쓰러뜨린 몬스터가 주는 경험치와 장비
 function reward(f) {
   const L = S.region.level, chief = f.def.ai === 'mid' || f.def.ai === 'boss';
-  const xp = f.def.hp * (chief ? .15 : f.elite ? .4 : .2) * (1 + .18 * (L - 1));
+  const xp = f.def.hp * (chief ? .15 : f.elite ? .4 : .2) * (1 + .18 * (L - 1)) * (S.region.hard?.[2] || 1);
   S.xp += xp;
   save.gold += starLoose((chief ? 60 : 2) * (1 + .12 * (L - 1)));
   const done = !f.small && questProgress('hunt', f.type);
-  if (done) S.banner = { text: `의뢰 달성: ${done.title} — 리나에게 보고하기`, t: 3 };
+  if (done) S.banner = { text: `의뢰 달성: ${done.title} — ${askerName(done)}에게 보고하기`, t: 3 };
   for (const up of gainXp(xp, (f.def.ai === 'boss' ? STAR_DRAGON : 1) * (S.night ? STAR_NIGHT : 1))) {
     const h = S.party.find(p => p.id === up.id);
     if (!h) continue;
@@ -271,7 +273,7 @@ function reward(f) {
   }
   starCheer();
   if (f.def.ai === 'boss') save.deeds.dragon++;
-  if (chief) dropTools(f);
+  if (chief) { dropTools(f); countChief(); }
   dropMats(f, chief);
   const drops = chief ? 2 : f.def.ai === 'mimic' ? 1 : Math.random() < (f.elite ? .3 : .04) ? 1 : 0;
   for (let i = 0; i < drops; i++) {
@@ -368,8 +370,8 @@ function attack(h) {
   if (h.cool > 0) return;
   const giant = blessed('heavy');
   h.chain = giant ? 2 : h.chainTime > 0 ? (h.chain + 1) % 3 : 0;
-  const last = h.chain === 2, mult = [1, 1.15, 1.9 * (1 + has(h, 'finisher'))][h.chain] * (giant ? 1.65 : 1) * (h.edge ? has(h, 'nightEdge') || 1 : 1);
-  h.cool = (h.def.ranged ? .5 : .3) * (last ? 1.6 : 1) * (giant ? 1.7 : 1) * (1 - Math.min(.6, has(h, 'quick')));
+  const last = h.chain === 2, mult = [1, 1.15, 1.9 * (1 + has(h, 'finisher'))][h.chain] * (giant ? 1.65 : 1) * (h.edge ? has(h, 'nightEdge') || 1 : 1) * (1 + has(h, 'mountain') * (h.rocks || 0));
+  h.cool = (h.def.ranged ? .5 : .3) * (last ? 1.6 : 1) * (giant ? 1.7 : 1) * (1 - Math.min(.6, has(h, 'quick') + lasting(h.tempo)));
   h.chainTime = h.cool + .35;
   h.swing = h.swingT = ANIMATED.has(h.def.row) ? (last ? .32 : .24) : (last ? .25 : .16); // 동작 그림이 있으면 보일 만큼 길게
   const t = nearestFoe(h, h.def.range + 40);
@@ -396,7 +398,7 @@ function attack(h) {
     const reach = h.def.range * (last ? 1.25 : 1);
     if (f.hp > 0 && dist(h, f) < reach + 22 * f.def.scale && dx * ax + dy * ay > -20) { hurtFoe(f, h.atk * power() * mult, h, false, last); onBasicHit(h, f); struck = true; }
   }
-  if (struck) h.edge = false;
+  if (struck) { h.edge = false; h.rocks = 0; }
   if (struck) h.ambush = 0;
   if (last) onFinisher(h, ax, ay);
   if (i_am_leader(h)) move(h, ax, ay, last ? 16 : 6, 1); // 휘두를 때 한 발 내딛는다
@@ -429,17 +431,18 @@ function useSkill(h, n = 0, echo = false) { // echo: 메아리로 한 번 더. �
     if (Math.random() < has(h, 'echo')) S.echoes.push({ t: .45, h, n });
   }
   const rank = (1 + .15 * (h.ranks[n] - 1)) * (echo ? .6 : 1) * (n === 2 && blessed('half') ? .65 : 1);
-  const dmg = h.atk * s.power * rank * power() * (1 + has(h, 'skill'));
-  sfx(SKILL_SOUND[s.fx]);
+  const dmg = h.atk * s.power * rank * power() * (1 + has(h, 'skill')) * sigCast(h, n, echo);
+  sfx(SKILL_SOUND[sigFx(h, n, s)]);
   say(h.x, h.y - 105, echo ? `메아리 · ${s.name}` : s.name, n === 2 ? '#ffd56a' : '#bfe4ff');
   S.shake = n === 2 ? .45 : .2;
   if (s.heal) sfx('heal');
-  if (s.heal) for (const p of living()) { p.hp = Math.min(p.max, p.hp + s.heal * rank * (1 + has(h, 'healPower')) * p.max / p.def.hp); if (has(h, 'healShield')) addShield(p, p.max * has(h, 'healShield') * (echo ? .6 : 1)); say(p.x, p.y - 85, '회복', '#8f8'); }
+  if (s.heal) for (const p of living()) { const to = p.hp + s.heal * rank * (1 + has(h, 'healPower')) * p.max / p.def.hp; p.hp = Math.min(p.max, to); if (!n && has(h, 'overHeal') && to > p.max) addShield(p, to - p.max); if (has(h, 'healShield')) addShield(p, p.max * has(h, 'healShield') * (echo ? .6 : 1)); say(p.x, p.y - 85, '회복', '#8f8'); }
 
   if (s.kind !== 'dash') h.ambush = Math.min(h.ambush, .6); // 암습은 기술에도 한 번만 실린다
   if (s.kind === 'line') {
     S.shots.push({ x: h.x, y: h.y, vx: ax * 700, vy: ay * 700, life: .65, dmg, mine: true, pierce: true,
       fx: s.fx, flip: ax < 0, r: s.radius, size: Math.max(150, s.radius * 3), skill: s, ult: n === 2, owner: h, hit: new Set() });
+    sigLine(h, n, s, ax, ay, dmg, echo);
     return;
   }
   if (s.kind === 'rain') { // 살아 있는 적을 돌아가며 9번 내려친다
@@ -463,8 +466,9 @@ function useSkill(h, n = 0, echo = false) { // echo: 메아리로 한 번 더. �
   let cx = h.x, cy = h.y, r = s.radius;
   if (s.kind === 'front') { cx += ax * s.radius * .55; cy += ay * s.radius * .35; r = s.radius * .65; }
   else if (s.kind === 'target') { if (t) { cx = t.x; cy = t.y; } else { cx += ax * 160; cy += ay * 80; } }
-  effect(s.fx, cx, cy - 40, s.radius * 2.1, n === 2 ? .9 : .55, ax < 0);
+  effect(sigFx(h, n, s), cx, cy - 40, s.radius * 2.1, n === 2 ? .9 : .55, ax < 0);
   for (const f of within(cx, cy, r)) applySkill(f, dmg, s, h, n === 2);
+  sigLand(h, n, s, cx, cy, dmg, t);
 }
 
 function updateStrikes(dt) {
@@ -487,12 +491,14 @@ function stun(f, t) {
 }
 function applySkill(f, dmg, s, h, ult = false) {
   const before = f.hp;
+  sigAim(f, s, h);
   hurtFoe(f, dmg, h, ult, true);
   const boss = big(f);
   if (s.stun) stun(f, (boss ? s.stun * .25 : s.stun) * (1 + has(h, 'stunLong')));
   if (s.poison) { f.poison = s.poison; f.venom = Math.max(f.venom || 0, 9, h.atk * .7 * power()); } // 독도 시전자만큼 강해진다
   if (s.push && !boss) f.x += Math.sign(f.x - h.x || 1) * s.push;
   if (s.drain) h.hp = Math.min(h.max, h.hp + (before - Math.max(0, f.hp)) * s.drain);
+  sigHit(f, s, h, dmg, before);
 }
 
 function switchTo(i) {
@@ -767,7 +773,7 @@ function updateFoe(f, dt) {
 // 마을로 돌아온다. 처음 정복했다면 이야기를 듣고, 새 동료가 있으면 맞이한다
 function leaveRun() {
   const chapter = S.first ? CHAPTERS[S.regionId].clear : null, ending = S.first && S.region.dragon;
-  enterTown(GATE_FRONT);
+  enterTown(here().front);
   const recruitNow = () => { if (save.offer) openPanel('camp'); };
   const after = () => { if (chapter) talk(chapter, recruitNow); else recruitNow(); };
   if (ending) playFilm(ENDING, after); else after();
@@ -780,6 +786,7 @@ const TRAPS = {
   poison: [5, me => { for (let i = 0; i < 2; i++) hazard({ ...(i ? randomWalk(mapNo(), me, 0, 380) : { x: me.x, y: me.y }), r: 80, delay: 1.2, frac: .08, fx: 13, pool: true }); }],
   arrows: [5, me => hazard({ kind: 'band', x: me.x, x0: 0, x1: MAP_W, y: me.y, w: 34, delay: 1.1, frac: .22, fx: 3 })],
   fire: [3.5, me => { for (let i = 0; i < 3; i++) hazard({ ...(i ? randomWalk(mapNo(), me, 0, 380) : { x: me.x, y: me.y }), r: 66, delay: 1, frac: .18, fx: 9 }); }],
+  tide: [5.5, me => hazard({ kind: 'band', x: MAP_W / 2, x0: 0, x1: MAP_W, y: me.y, w: 44, delay: 1.3, frac: .14, fx: 10 })],
 };
 function updateTerrain(dt) {
   const storm = ruled('storm') && !isLit(), trap = TRAPS[S.region.trap || (storm && 'rocks')];
@@ -869,7 +876,7 @@ function update(dt) {
     } else {
       for (const h of living()) {
         if (p.life > 0 && !p.mine && h.dash > 0 && dist(p, h) < p.r + 26) onDodge(h, p);
-        if (p.life > 0 && !p.mine && h.dash <= 0 && dist(p, h) < p.r + 18) { hurtHero(h, p.dmg); if (p.web) h.web = p.web; p.life = 0; }
+        if (p.life > 0 && !p.mine && h.dash <= 0 && dist(p, h) < p.r + 18) { hurtHero(h, p.dmg); if (p.web) h.web = p.web; if (p.pull?.hp > 0) reel(h, p.pull); p.life = 0; }
       }
     }
   }
@@ -923,7 +930,7 @@ function updateLamp(dt) {
   if (g && !S.midSpawned && (S.roomTime > 25 || dist(leader(), lamp) < 380)) {
     S.midSpawned = true;
     const p = nearestWalk(m, ...theMap().out);
-    S.mid = makeFoe(g.row, p.x, p.y, { ...g, hp: g.hp * GUARDIAN_HP * bossHp() * (S.tier || save.party.length > 1 ? .5 + .25 * save.party.length : .5), ai: 'mid' });
+    S.mid = makeFoe(g.type ?? g.row, p.x, p.y, { ...g, hp: g.hp * GUARDIAN_HP * bossHp() * (S.tier || save.party.length > 1 ? .5 + .25 * save.party.length : .5), ai: 'mid' });
     tuneBoss(S.mid);
     S.foes.push(S.mid);
     bossScene(S.mid, S.regionId);
@@ -1121,16 +1128,16 @@ function drawHero(h) {
     sx: h.swing > 0 && !drawn ? 1 + .07 * hit : 1, sy: h.swing > 0 && !drawn ? 1 - .05 * hit : 1, flash: fxFlash(h.hurt, 3), flashColor: '#ff5040', alpha: h.dash > 0 ? .8 : 1 });
 }
 function drawFoe(f) {
-  const sc = f.def.scale * (f.def.ai === 'boss' ? 1 : .95), fly = f.def.ai === 'fly' || f.def.row === 16, slime = f.def.row === 0;
+  const sc = f.def.scale * (f.def.ai === 'boss' ? 1 : .95), row = f.def.sheet ? -1 : f.def.row, fly = f.def.ai === 'fly' || row === 16 || f.def.ghost, slime = row === 0, pale = row === 12 || f.def.ghost; // row: 달온의 몬스터는 행 번호가 겹치므로 따로 본다
   const t = S.time * 1 + f.walk * .2, wind = f.windup > 0 || f.tell > 0 || (f.casting > 0 && !(f.open > S.time)), weary = f.tired > 0 || f.open > S.time, hop = slime ? Math.abs(Math.sin(f.walk * .55)) : 0;
   if (f.sky) return; // 하늘에 있다
   if (f.elite || big(f)) { ctx.globalCompositeOperation = 'lighter'; glow(f.x, f.y, 60 * sc, f.elite ? AFFIXES[f.affix][1] : '#a030e0', .4 + .1 * Math.sin(t * 4), .5); ctx.globalCompositeOperation = 'source-over'; }
-  const flap = fly ? Math.sin(S.time * (f.def.row === 12 ? 3 : 11) + (f.seed ??= Math.random() * 6)) : 0;
+  const flap = fly ? Math.sin(S.time * (pale ? 3 : 11) + (f.seed ??= Math.random() * 6)) : 0;
   const walking = !wind && !f.asleep && f.stun <= 0 && f.lastX !== undefined && Math.hypot(f.x - f.lastX, f.y - f.lastY) > .15;
   f.lastX = f.x; f.lastY = f.y;
-  drawUnit('monsters', f.def.row, f.x + (wind ? Math.sin(S.time * 55) * 1.6 : 0), f.y, sc, { dir: f.asleep ? 1 : f.dir, walk: walking ? f.walk * .9 : null, time: S.time, seed: f.seed ??= Math.random() * 6,
+  drawUnit(f.def.sheet || 'monsters', f.def.row, f.x + (wind ? Math.sin(S.time * 55) * 1.6 : 0), f.y, sc, { dir: f.asleep ? 1 : f.dir, walk: walking ? f.walk * .9 : null, time: S.time, seed: f.seed ??= Math.random() * 6,
     lift: (fly ? 20 + flap * 6 : hop * 13) + (f.drop || 0) * 520 + liftOf(f), sx: fly ? 1 + flap * .07 : slime ? 1.1 - hop * .2 : wind ? 1.05 : 1, sy: fly ? 1 - flap * .05 : slime ? .9 + hop * .22 : wind ? .95 : 1,
-    rot: f.down > 0 ? 1.45 : weary ? .1 * Math.sin(S.time * 5) : f.vx ? clamp(f.vx / 1600, -.2, .2) : wind ? (f.dir === 2 ? .1 : -.1) : 0, alpha: (f.def.row === 12 ? .82 : 1) * (f.fade ?? 1) * (f.veil > 0 ? .18 : 1), still: f.asleep || f.stone > 0 || f.down > 0,
+    rot: f.down > 0 ? 1.45 : weary ? .1 * Math.sin(S.time * 5) : f.vx ? clamp(f.vx / 1600, -.2, .2) : wind ? (f.dir === 2 ? .1 : -.1) : 0, alpha: (pale ? .82 : 1) * (f.fade ?? 1) * (f.veil > 0 ? .18 : 1), still: f.asleep || f.stone > 0 || f.down > 0,
     flash: f.stone > 0 ? .7 : f.counter > S.time ? .35 + .2 * Math.sin(S.time * 14) : f.flash > 0 ? (big(f) ? .35 : .6) : f.enraged ? .12 + .1 * Math.sin(S.time * 8) : wind ? .25 + .2 * Math.sin(S.time * 30) : 0, flashColor: f.stone > 0 ? '#8a909c' : f.counter > S.time ? '#ffd56a' : f.flash > 0 ? '#fff' : '#ff3020' });
 }
 
@@ -1167,7 +1174,7 @@ function draw() {
   drawAltars(units); drawPet(units);
   for (const p of here) units.push({ y: p.y, draw: () => {
     if (p.kind === 'tale') drawTale(p);
-    else if (p.kind === 'npc') drawUnit('heroes', PEOPLE[p.who][1], p.x, p.y, 1, { dir: 0, time: t });
+    else if (p.kind === 'npc') drawUnit(PEOPLE[p.who][2], PEOPLE[p.who][1], p.x, p.y, 1, { dir: 0, time: t });
     else if (p.kind === 'chest') { ctx.globalCompositeOperation = 'lighter'; glow(p.x, p.y - 10, 75, '#ffb84a', .45 + .15 * Math.sin(t * 3), .8); ctx.globalCompositeOperation = 'source-over'; drawUnit('monsters', 9, p.x, p.y, .95, { dir: 1, still: true }); }
     else { const b = Math.sin(t * 3 + p.x) * 4; glow(p.x, p.y, 16, '#000', .5, .4); ctx.globalCompositeOperation = 'lighter'; glow(p.x, p.y - 16 + b, 32, '#7affb0', .7); ctx.globalCompositeOperation = 'source-over'; gem(ctx, p.x, p.y - 16 + b, 6.5, '#3ad07a'); }
   } });
@@ -1175,7 +1182,7 @@ function draw() {
 
   for (const c of S.corpses) {
     ctx.save(); ctx.translate(c.x, c.y + c.z - 30); ctx.rotate(c.spin); ctx.translate(0, 30);
-    drawUnit('monsters', c.def.row, 0, 0, c.def.scale, { dir: c.dir, alpha: Math.min(1, c.t * 2), still: true, shadow: false, flash: .35 });
+    drawUnit(c.def.sheet || 'monsters', c.def.row, 0, 0, c.def.scale, { dir: c.dir, alpha: Math.min(1, c.t * 2), still: true, shadow: false, flash: .35 });
     ctx.restore();
   }
   ctx.restore();
@@ -1277,7 +1284,7 @@ function drawHud() {
   S.party.forEach((h, i) => {
     const rec = save.heroes[h.id], x = 26 + (narrow() ? 0 : i * (cw + 6)), y = 26 + (narrow() ? i * 63 : 0);
     partyCard(h.def.row, h.def.name, h.lv, x, y, cw, { on: i === S.active, dead: h.hp <= 0, key: String(i + 1), hp: h.hp / h.max, hpText: `${Math.ceil(h.hp)} / ${Math.round(h.max)}`, ult: h.ult / 100 });
-    if (i === S.active) gauge(x + 59, y + 50, cw - 69, 2, ...(rec.lv >= MAX_LEVEL ? [starBar(), STARC] : [rec.xp / xpNeed(rec.lv), XPC])); // 최고 레벨이면 별빛
+    if (i === S.active) gauge(x + 59, y + 50, cw - 69, 2, ...(rec.lv >= topLevel() ? [starBar(), STARC] : [rec.xp / xpNeed(rec.lv), XPC])); // 최고 레벨이면 별빛
   });
   const quests = activeQuests().filter(q => q.region === S.regionId).map(q => [questLine(q), questReady(q) ? '#9cf58c' : '#bfe4ff']);
   if (roadLine()) quests.unshift(roadLine());
@@ -1403,8 +1410,7 @@ function frame(now) {
 }
 
 // 모든 파일을 읽은 뒤 index.html 이 부른다
-const boot = () => loadArt().then(() => {
-  loadSave();
+const boot = () => { loadSave(); return loadArt(!!save?.flags.dalon).then(() => {
   showTitle();
   requestAnimationFrame(frame);
-});
+}); };

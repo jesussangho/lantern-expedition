@@ -23,6 +23,19 @@ const follow_ = (row, name) => { S.tale.pet = { row, name, x: leader().x - 40, y
 const named = (name, k = 1.4) => f => { makeElite(f); f.def = { ...f.def, name }; f.hp = f.max *= k; };
 
 const TALES = [
+  // ── 난파선 해안 ──
+  { id: 'net', at: 6, label: '그물을 깁는 할머니', cast: [['npc2', 18, 0, 0]],
+    lines: () => [['granny', '그물코가 하나 비었어.'], ['granny', '거기로 다 빠져나갔지. 고기도, 아들도.']],
+    options: () => [
+      { t: '옆에 앉아 함께 깁는다', h: '모두 체력 +60%', go: () => { mend(.6); return [me_('말없이 한참을 기웠다. 손이 따뜻해졌다.'), ['granny', '오늘은 물이 덜 차구먼.']]; } },
+      { t: '아들을 찾아 주겠다고 한다', h: '이기면 장비', go: () => { brawl([21, 21, 21], () => { giveItem(1); say(leader().x, leader().y - 130, '그물에 이름표가 걸렸다', '#9cf58c', 18); }); return [['granny', '찾을 것 없어. 저기 오는구먼.'], me_('젖은 발소리가 셋이다.')]; } },
+      { t: '그물을 산다', h: '이번 원정 동안 받는 피해 -8%', ...payFor(coin(60), { h: '이번 원정 동안 받는 피해 -8%', go: () => { wear({ guard: .08 }); return [['granny', '구멍은 그대로 두게. 나갈 길도 있어야지.']]; } }) }] },
+  { id: 'pearl', at: 6, label: '숨을 참는 사람', cast: [['npc2', 15, 0, 0]],
+    lines: () => [['diver', '쉿. 지금 막 가라앉는 중이야.'], me_('모래밭 위에 서 있다. 물은 발목까지다.'), ['diver', '밑에 뭐가 있는지 말해 줄까, 가져다줄까?']],
+    options: () => [
+      { t: '“말해 줘.”', h: '이번 원정 동안 치명타 확률 +8%', go: () => { wear({ crit: .08 }); return [['diver', '달이 있어. 아주 밑에. 누가 물고 있더라.']]; } },
+      { t: '“가져다줘.”', h: `골드 ${coin(70)} · 모두 체력 -12%`, gain: 'gold', go: () => { bleed(.12); gainGold(coin(70)); return [me_('갑자기 숨이 막힌다. 손을 펴 보니 진주가 있다.'), ['diver', '숨은 네 걸 썼어.']]; } },
+      { t: '숨을 쉬라고 한다', go: () => [['diver', '…아. 그래도 되는구나.']] }] },
   // ── 속삭이는 들판 ──
   { id: 'trap', at: 0, label: '낑낑대는 소리', cast: [['monsters', 2, 0, 0]],
     lines: () => [me_('들개다. 덫에 앞발이 물렸다. 이빨을 드러내지만 꼬리는 말려 있다.')],
@@ -72,13 +85,13 @@ const TALES = [
         k.pot ? { t: '판돈을 챙겨 일어선다', h: `골드 ${k.pot}`, go: () => { gainGold(k.pot); return [['skull', '이기고 일어나는 놈은 이백 년 만이야.']]; } } : { t: '안 한다', go: () => [['skull', '그래. 혼자 치지 뭐.']] }];
     } },
   // ── 안개 늪 ──
-  { id: 'ferry', at: 3, label: '노 없는 뱃사공', cast: [['heroes', 10, 0, 0]],
+  { id: 'ferry', at: 3, label: '삿갓 쓴 뱃사공', cast: [['npc1', 14, 0, 0]],
     lines: () => [['ferry', '삯은 골드로 안 받습니다. 몸에 익은 것 하나면 됩니다.'], ['ferry', '놓고 가시면 강이 다른 걸 내어 줍니다. 늘 그랬습니다.']],
     options: () => [
       { t: '가장 먼저 받은 축복을 놓고 간다', h: S.boon.length ? `「${boonOf(S.boon[0]).name}」 대신 새로 하나를 고른다` : '', no: !S.boon.length && '놓고 갈 축복이 없다', go: () => { const gone = S.boon.shift(); S.tale.left = gone; freeBoon(); S.choice.list = S.choice.list.filter(b => b.id !== gone); return [me_('손이 기억하던 것이 하나 사라졌다. 물이 잠깐 환해진다.')]; } },
       { t: '배를 빼앗는다', h: '강이 가만있지 않는다 · 이기면 장비', go: () => { brawl([7, 7, 13], () => giveItem(1)); return [['ferry', '배는 가지셔도 됩니다. 배가 손님을 가질 뿐이지요.']]; } },
       { t: '걸어서 건넌다', h: '모두 체력 -8%', go: () => { bleed(.08); return [me_('거머리가 많다.')]; } }] },
-  { id: 'twins', at: 3, label: '똑같은 두 사람', cast: [['heroes', 18, -42, 0], ['heroes', 18, 42, 0]],
+  { id: 'twins', at: 3, label: '똑같은 두 사람', cast: [['npc1', 13, -42, 0], ['npc1', 13, 42, 0]],
     lines: () => {
       const [yes, no] = Math.random() < .5 ? ['성채의 기사들은 원래 등불을 지키던 이들이오.', '성채의 기사들은 원래 짐승을 부리던 이들이오.'] : ['이 안개 속에선 등불도 침침해지지요.', '이 안개 속에선 등불이 더 밝아지지요.'];
       S.tale.real = Math.random() < .5 ? 0 : 1;
@@ -109,14 +122,14 @@ const TALES = [
       { t: '깨뜨린다', h: '드래곤이 다친 채 나타난다 · 대신 더 사납다', go: () => { S.tale.egg = 'broken'; S.shake = .6; sfx('roar'); return [me_('산 전체가 울었다.')]; } },
       { t: '불길이 닿지 않는 곳으로 옮긴다', h: '모두 체력 -20%', go: () => { bleed(.2); S.tale.egg = 'moved'; return [me_('손바닥이 다 데었다. 하늘에서 커다란 그림자가 한 번 돌고는 그냥 지나간다.')]; } },
       { t: '손대지 않는다', go: () => [me_('두드리는 소리가 잦아든다.')] }] },
-  { id: 'camp', at: 5, label: '먼저 온 원정대', cast: [['heroes', 5, -40, 3], ['heroes', 3, 40, 2]],
+  { id: 'camp', at: 5, label: '먼저 온 원정대', cast: [['npc1', 16, -40, 3], ['npc1', 7, 40, 2]],
     lines: () => [['lost', '왔구나. 우린 여기까지였어. 불이 꺼져서.'], me_('모닥불 자리에 앉은 둘은 그림자가 없다.')],
     options: () => [
       { t: '모닥불을 다시 피워 준다', h: '모두 체력 -15% · 축복 하나', go: () => { bleed(.15); freeBoon(); return [['lost', '따뜻하네. 이건 네가 가져가. 우린 이제 안 필요해.']]; } },
       { t: '남은 짐을 나눠 받는다', h: '장비 하나', go: () => { giveItem(1); return [['lost', '그 칼, 끝이 조금 휘었어. 왼쪽으로 쳐.']]; } },
       { t: '곁에 앉아 쉰다', h: '모두 회복', go: () => { mend(1); return [['lost', '드래곤은 날아오르기 전에 꼭 오른쪽을 봐. 우린 그걸 늦게 알았어.']]; } }] },
   // ── 어디서나 ──
-  { id: 'peddler', label: '등짐이 집만 한 상인', cast: [['heroes', 17, 0, 0]],
+  { id: 'peddler', label: '등짐이 집만 한 상인', cast: [['npc1', 15, 0, 0]],
     lines: () => [['peddler', '위험수당 붙은 가격이에요. 깎아 달라고 하면 더 붙어요.']],
     options: () => [
       payFor(coin(40), { t: '김이 나는 약병', h: '모두 회복 · 보호막', go: () => { mend(1); for (const h of S.party) addShield(h, h.max * .3); return [['peddler', '뭐가 들었는지는 묻지 마세요. 저도 안 물어봤어요.']]; } }),
@@ -137,7 +150,7 @@ const TALES = [
       { t: '손바닥을 긋는다', h: '모두 체력 -25% · 축복 하나', go: () => { bleed(.25); freeBoon(); return [me_('불꽃이 붉게 올랐다가, 천천히 제 색을 찾는다.')]; } },
       payFor(coin(70), { t: '가진 기름을 사서 붓는다', h: '축복 하나', go: () => { freeBoon(); return [me_('정직한 불이 붙었다.')]; } }),
       { t: '다음 사람에게 맡긴다', go: () => [me_('다음 사람이 있다면.')] }] },
-  { id: 'duel', label: '길을 막은 검객', cast: [['heroes', 13, 0, 0]],
+  { id: 'duel', label: '길을 막은 검객', cast: [['npc1', 6, 0, 0]],
     lines: () => [['duelist', '아흔아홉을 이겼다. 백 번째를 기다린 지 석 달이다.'], ['duelist', '아무도 안 오더군. 길을 잘못 골랐나.']],
     options: () => [
       { t: '받아 준다', h: '강한 상대 하나 · 이기면 고급 장비', go: () => { brawl([S.tier > 2 ? 18 : 6], () => giveItem(1), named('아흔아홉 번 이긴 자', S.tier > 2 ? 1.2 : 2.2)); return [['duelist', '고맙다. 투구를 쓰마. 이 얼굴은 보여 주기 부끄러워서.']]; } },
@@ -147,7 +160,7 @@ const TALES = [
 // 사건에서 말하는 이들: [이름, 그림 행, 그림 시트]
 const TALE_VOICES = {
   goblin: ['고블린', 3, 'monsters'], kobold: ['저울 코볼트', 4, 'monsters'], ghost: ['누군가', 12, 'monsters'], skull: ['해골 노름꾼', 6, 'monsters'], guard: ['보초', 6, 'monsters'],
-  ferry: ['뱃사공', 10], left: ['왼쪽 사람', 18], right: ['오른쪽 사람', 18], lost: ['먼저 온 사람', 5], peddler: ['떠돌이 상인', 17], duelist: ['검객', 13],
+  granny: ['그물 할머니', 18, 'npc2'], diver: ['진주 잠수부', 15, 'npc2'], ferry: ['뱃사공', 14, 'npc1'], left: ['왼쪽 사람', 13, 'npc1'], right: ['오른쪽 사람', 13, 'npc1'], lost: ['먼저 온 사람', 16, 'npc1'], peddler: ['떠돌이 상인', 15, 'npc1'], duelist: ['검객', 6, 'npc1'],
 };
 const voiceOf = who => who === 'me' ? [leader().def.name, leader().def.row] : TALE_VOICES[who] || PEOPLE[who];
 const taleOf = id => TALES.find(t => t.id === id);
@@ -254,6 +267,6 @@ function drawTale(p) {
   ctx.globalCompositeOperation = 'lighter'; glow(p.x, p.y, 88, '#ffd24a', .3 + .1 * Math.sin(t * 3), .5); ctx.globalCompositeOperation = 'source-over';
   for (const [sheet, row, dx = 0, dir = 0] of taleOf(p.tale).cast) {
     if (sheet === 'fire') { for (let i = -1; i < 2; i++) { ctx.fillStyle = '#4a4038'; ctx.strokeStyle = '#1a1410'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x + i * 13, p.y - Math.abs(i) * 3, 12, 9, 0, 0, 7); ctx.fill(); ctx.stroke(); } drawFire(p.x, p.y - 4, row, row > 1); }
-    else drawUnit(sheet, row, p.x + dx, p.y, sheet === 'heroes' ? 1 : Math.min(1.15, MONSTERS[row].scale), { dir, time: t, seed: dx, lift: row === 12 && sheet === 'monsters' ? 12 + Math.sin(t * 2) * 4 : 0, still: row === 9 && sheet === 'monsters', alpha: p.tale === 'camp' || (row === 12 && sheet === 'monsters') ? .72 : 1 });
+    else drawUnit(sheet, row, p.x + dx, p.y, sheet !== 'monsters' ? 1 : Math.min(1.15, MONSTERS[row].scale), { dir, time: t, seed: dx, lift: row === 12 && sheet === 'monsters' ? 12 + Math.sin(t * 2) * 4 : 0, still: row === 9 && sheet === 'monsters', alpha: p.tale === 'camp' || (row === 12 && sheet === 'monsters') ? .72 : 1 });
   }
 }

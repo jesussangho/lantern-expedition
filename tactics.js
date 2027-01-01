@@ -56,6 +56,14 @@ function blockFront(f, dmg, from, heavy) { // 정면은 막는다. 세 번째 �
 // ── 몬스터의 버릇 ──
 // turn(f,t,td,dt): 참이면 이번 순간은 이것으로 끝. hurt: 받는 피해 바꾸기. cheat: 죽음을 미루면 참. hit: 때렸을 때. die: 쓰러질 때
 const QUIRK = {
+  20: { // 방패 게: 껍데기로 앞을 막고 옆걸음으로 돌다가 집게를 내민다. 뒤가 비어 있다
+    hurt: blockFront,
+    turn(f, t, td, dt) { if (td > 250) return false; if (f.cool <= 0 && td < 160 && mayStrike(f)) pounce(f, t, .5, 340, .4, 2.3); else strafe(f, t, 115, dt, 1.1); return true; },
+  },
+  21: { // 익사한 선원: 멀리서 갈고리를 던져 끌어당긴다
+    hit(f, h) { h.web = .8; say(h.x, h.y - 95, '젖은 손이 붙든다', '#8fe0d0', 14); },
+    turn(f, t, td) { if (f.cool <= 0 && td > 130 && td < 340 && mayStrike(f)) { f.cool = 3.2; f.casting = .55; foeShot(f, t.x, t.y, 285, hitDmg(f, .5), '#8fe0d0', 10); Object.assign(S.shots[S.shots.length - 1], { pull: f, web: .5 }); return true; } },
+  },
   0: { // 슬라임: 웅크렸다 폴짝. 세게 끝내지 않으면 둘로 갈라진다
     turn(f, t, td, dt) { f.beat = (f.beat ?? rand(0, 1)) + dt; if (f.beat % 1 < .45) return true; f.rush = 2.1; },
     die(f, heavy) {
@@ -206,6 +214,7 @@ const QUIRK = {
     },
   },
 };
+const reel = (h, f) => { const d = Math.hypot(f.x - h.x, f.y - h.y) || 1, k = Math.min(110, d - 40) / d; if (k > 0) Object.assign(h, nearestWalk(mapNo(), h.x + (f.x - h.x) * k, h.y + (f.y - h.y) * k)); say(h.x, h.y - 110, '끌려간다!', '#8fe0d0', 17); };
 // 몬스터의 몸 상태를 먼저 돌본다. 참이면 이번 순간은 움직이지 않는다
 function foeBusy(f, dt) {
   if (f.air) updateGlide(f, dt);
@@ -227,6 +236,7 @@ const SQUADS = [
   [[7, 7, 0], [13, 13, 7], [8, 8, 0], [0, 0, 13]],
   [[6, 6, 16], [11, 11, 6], [14, 16, 6], [14, 11, 16]],
   [[18, 16, 8], [8, 8, 11], [11, 11, 16], [18, 8, 16]],
+  [[20, 20, 21], [21, 21, 12], [21, 21, 21], [6, 6, 21], [20, 20, 20]],
 ];
 function squadList(count) {
   const out = [], size = save.party.length > 1 ? 3 : 2, pool = [...SQUADS[S.regionId]].sort(() => Math.random() - .5);
@@ -272,6 +282,21 @@ Object.assign(MOVES, {
     later(f, 3.1, () => { const at = leader(), p = nearestWalk(mapNo(), at.x, at.y); f.x = p.x; f.y = p.y; hazard({ x: p.x, y: p.y, r: 185, delay: 1.2, frac: .5, fx: 4, owner: f, then: () => { f.veil = 0; f.sky = false; S.shake = .6; } }); });
     return 4.5;
   },
+  broadside(f, t) { // 유령선의 포격: 포탄 세 줄이 걸어온다. 한 줄은 비어 있다
+    const safe = (Math.random() * 3) | 0, way = Math.random() < .5 ? 1 : -1;
+    for (let i = 0; i < 6; i++) for (let r = 0; r < 3; r++) if (r !== safe) hazard({ x: t.x + way * (i - 2.5) * 125, y: t.y + (r - 1) * 100, r: 68, delay: 1.1 + i * .17, frac: .34, fx: 9, owner: f });
+    return 1.5;
+  },
+  tide(f, t) { // 밀물이 줄지어 밀려온다: 막 지나간 자리로 굴러 넘는다
+    const way = Math.random() < .5 ? 1 : -1, y = t.y;
+    for (let i = 0; i < 6; i++) hazard({ kind: 'band', x: MAP_W / 2, x0: 0, x1: MAP_W, y: y + way * (i - 2.5) * 96, w: 46, delay: 1 + i * .32, frac: .32, fx: 10, owner: f });
+    return 1.7;
+  },
+  vanish(f, t) { // 안개 속으로 사라졌다가 등 뒤에서 벤다
+    f.veil = 1; effect(13, f.x, f.y - 50, 320, .6); say(f.x, f.y - 140, '안개 속으로…', '#8ff0d0', 20);
+    later(f, 1.1, () => { const at = t.hp > 0 ? t : leader(), [ax, ay] = aim(at), p = nearestWalk(mapNo(), at.x - ax * 80, at.y - ay * 52); Object.assign(f, p, { veil: 0 }); face(f, at.x - f.x, 0); effect(13, f.x, f.y - 50, 300, .5); hazard({ x: p.x, y: p.y, r: 140, delay: .85, frac: .42, fx: 3, owner: f }); });
+    return 2.1;
+  },
   volley(f, t) { for (let i = -3; i <= 3; i++) foeShot(f, t.x, t.y + i * 60, 300, f.def.dmg * foeDmg() * .6, '#c77dff', 11); return .4; },
 });
 // [단계][악절]: 악절을 차례로 연주하고 끝에는 꼭 쉰다. 단계가 오르면 악보가 바뀐다
@@ -281,10 +306,11 @@ const SCRIPTS = {
   17: [[['candles', 'rocks', 'ring'], ['chase', 'burst']], [['candles', 'ring', 'burst'], ['chase', 'rocks', 'ring']]],
   15: [[['venom', 'gaze'], ['charge', 'quake']], [['gaze', 'charge', 'gaze'], ['venom', 'rocks', 'quake']]],
   18: [[['cross', 'counter'], ['lanes', 'charge']], [['cross', 'counter'], ['lanes', 'ring'], ['charge', 'cross']]],
+  27: [[['broadside', 'vanish'], ['tide', 'slam']], [['vanish', 'broadside', 'vanish'], ['tide', 'cross'], ['volley', 'ring']]],
   19: [[['volley', 'breath'], ['quake', 'charge'], ['sky']], [['sky', 'volley'], ['breath', 'chase', 'quake'], ['lanes', 'burst', 'charge']]],
 };
 function nextMove(f) {
-  const list = SCRIPTS[f.def.row][Math.min(f.phase || 0, 1)];
+  const list = SCRIPTS[f.type][Math.min(f.phase || 0, 1)];
   if (f.songOf !== (f.phase || 0)) { f.songOf = f.phase || 0; f.verse = 0; f.note = 0; }
   const verse = list[f.verse % list.length];
   if (f.note >= verse.length) { f.verse++; f.note = 0; return 'rest'; }
@@ -298,13 +324,13 @@ function guardBoss(f, dmg, from) {
       f.counter = 0; say(f.x, f.y - 130, '받아쳤다!', '#ff8a5a', 24); hazard({ x: f.x, y: f.y, r: 165, delay: .5, frac: .4, fx: 3, owner: f }); sfx('crit'); }
     return dmg * .05;
   }
-  if (f.def.row === 17 && S.foes.some(o => o.still && o.hp > 0)) return dmg * .3;
+  if (f.type === 17 && S.foes.some(o => o.still && o.hp > 0)) return dmg * .3;
   return f.open > S.time ? dmg * 1.5 : dmg;
 }
 
 // ── 방의 목표 ──
 // hold 원을 지킨다 / seal 흩어진 봉화 셋 / ember 불씨를 안고 달린다 / hunt 불씨 도둑을 잡는다 / boss 수호자
-const TASKS = [['hold', 'ember', 'boss'], ['seal', 'hunt', 'boss'], ['ember', 'seal', 'boss'], ['hunt', 'hold', 'boss'], ['seal', 'ember', 'boss'], ['hold', 'hunt', 'seal']];
+const TASKS = [['hold', 'ember', 'boss'], ['seal', 'hunt', 'boss'], ['ember', 'seal', 'boss'], ['hunt', 'hold', 'boss'], ['seal', 'ember', 'boss'], ['hold', 'hunt', 'seal'], ['ember', 'seal', 'boss']];
 const TASK_LINE = { hold: '등불 곁을 지키며 불을 키운다', seal: '흩어진 봉화 셋을 밝힌다', ember: '불씨를 등불까지 옮긴다', hunt: '불씨 도둑을 쫓는다', boss: '수호자를 쓰러뜨린다' };
 function startTask() {
   const kind = (S.road?.room === S.room && S.road.task) || TASKS[S.regionId][S.room], m = mapNo(), lamp = spot('lamp'), k = S.task = { kind, t: 0 };

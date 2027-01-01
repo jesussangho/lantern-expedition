@@ -118,12 +118,12 @@ function bagTools() {
 }
 function bagDetail(it) {
   const owner = ownerOf(it.id);
-  const heroes = [...save.party, ...benchIds()].map(id => {
+  const heroes = [...save.party, ...benchIds()].filter(id => canWear(id, it)).map(id => {
     const now = wornBy(save.heroes[id], it.slot), mine = now === it;
     return `<div class="wear"><div><b>${HEROES[id].name} <em>Lv.${save.heroes[id].lv}</em></b>${mine || it.relic ? '' : `<span class="as" style="color:${RARITY[it.rarity].color}">끼면 「${itemName(it, id)}」</span>`}<span>${now ? `지금 ${itemName(now)}` : '비어 있음'}</span>${mine ? '' : `<span class="diff">${diffText(it, now)}</span>`}</div>
       <button data-act="${mine ? 'takeoff' : 'give'}" data-id="${id}" ${mine && (S || !roomToStrip(1)) ? 'disabled' : ''}>${mine ? S ? '착용 중' : roomToStrip(1) ? '벗기' : '가방 가득' : owner !== undefined && now ? '맞바꾸기' : '끼우기'}</button></div>`;
   }).join('');
-  return `<div class="name${shine(it.plus)}">${gearIcon(it)}<small>${RARITY[it.rarity].name} ${SLOTS[it.slot]} · ${owner !== undefined ? `${HEROES[owner].name} 착용 중` : '가방에 있음'}</small>
+  return `<div class="name${shine(it.plus)}">${gearIcon(it)}<small>${RARITY[it.rarity].name} ${slotLabel(it)} · ${owner !== undefined ? `${HEROES[owner].name} 착용 중` : '가방에 있음'}</small>
       <h3 style="color:${RARITY[it.rarity].color}">${itemName(it)}</h3><small>${itemText(it)}</small>${uniqueLine(it)}</div>
     <div class="tools"><button data-act="lock" data-id="${it.id}" class="${it.lock ? 'on' : ''}" style="--c:#ffd56a"><b>${it.lock ? '잠김' : '잠그기'}</b><small>${it.lock ? '누르면 풉니다' : '팔거나 분해하지 않게 지킵니다'}</small></button>
       <button data-act="tosell" data-id="${it.id}" style="--c:#ffd56a" ${it.lock || it.relic || owner !== undefined ? 'disabled' : ''}><b>판매하러 가기</b><small>${it.relic ? '하나뿐이라 팔 수 없습니다' : owner !== undefined ? '착용 중이라 팔 수 없습니다' : it.lock ? '잠겨 있습니다' : `${sellPrice(it).toLocaleString()} 골드`}</small></button>

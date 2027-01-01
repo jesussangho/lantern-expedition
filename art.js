@@ -6,7 +6,7 @@ const FXW = 256, FXH = 208;
 // 동작 시트가 따로 있는 직업(캐릭터 행 번호). assets/anim/hero<행>.webp 는 build_anim.js 가 만든다
 const ANIMATED = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
 // 장비와 재료 아이콘 시트. build_icons.js 가 만든다. 미리 받아 두어 창을 열 때 바로 보인다
-const ICONS = ['weapon', 'armor', 'charm', 'mats'];
+const ICONS = ['weapon', 'armor', 'charm', 'mats', 'relic', 'classrelic', 'mats2'];
 // 어긋난 장은 걷는 순서에서 뺀다. '행/줄': 쓸 장의 순서
 // 성직자 뒷모습 첫 장과 흑마법사 뒷모습 2번째 장은 지팡이가 반대 손에 있다
 // 팔라딘은 칼이 사라지는 장, 정령사는 두 불꽃이 뒤바뀐 장을 빼고, 권법가는 주먹을 든 장만 쓴다
@@ -57,30 +57,36 @@ function pace(ms) { // 프레임이 계속 밀리면 해상도를 한 단계 낮
 addEventListener('resize', resize);
 
 const img = {};
-let picsDone = 0;
+let picsDone = 0, picsAll = 1, farReady = false, farLoad = null;
+// 달온의 그림은 커서, 배를 탈 수 있게 된 사람만 받는다
+const FAR_MAPS = [20, 21, 22, 23];
+const farArt = () => farLoad ??= Promise.all([loadPic('monsters2', 'assets/monsters2.webp'), loadPic('npc2', 'assets/npc2.webp'), ...FAR_MAPS.map(n => loadPic('maps.' + n, `assets/maps/${n}.webp`))])
+  .then(() => { farReady = true; }, e => { farLoad = null; throw e; });
 const loadPic = (key, src, tries = 6) => new Promise((ok, fail) => { // 연결이 끊기면 잠시 뒤 다시 받는다
   const i = new Image();
-  i.onload = () => { loadNote(++picsDone / (27 + ANIMATED.size + ICONS.length)); const path = key.split('.'); if (path[1]) (img[path[0]] ??= {})[path[1]] = i; else img[key] = i; ok(); };
+  i.onload = () => { loadNote(++picsDone / picsAll); const path = key.split('.'); if (path[1]) (img[path[0]] ??= {})[path[1]] = i; else img[key] = i; ok(); };
   i.onerror = () => tries > 0 ? setTimeout(() => loadPic(key, src, tries - 1).then(ok, fail), 250) : fail(); i.src = src;
 });
-const loadArt = () => Promise.all([
-  loadPic('heroes', 'assets/heroes.webp'), loadPic('monsters', 'assets/monsters.webp'), loadPic('effects', 'assets/effects.webp'),
+const loadArt = far => { const near = Object.keys(MAPS).filter(n => !FAR_MAPS.includes(+n)); picsAll = 8 + near.length + ANIMATED.size + ICONS.length + (far ? 2 + FAR_MAPS.length : 0); return Promise.all([
+  ...(far ? [farArt()] : []),
+  loadPic('heroes', 'assets/heroes.webp'), loadPic('monsters', 'assets/monsters.webp'), loadPic('npc1', 'assets/npc1.webp'), loadPic('effects', 'assets/effects.webp'),
   ...['corner', 'gem', 'edge', 'stone'].map(n => loadPic('ui.' + n, `assets/ui/${n}.webp`)),
   ...[...ANIMATED].map(n => loadPic('anim.' + n, `assets/anim/hero${n}.webp`)),
   ...ICONS.map(n => loadPic('icons.' + n, `assets/icons/${n}.webp`)),
-  ...Object.keys(MAPS).map(n => loadPic('maps.' + n, `assets/maps/${n}.webp`)),
-]).then(resize);
+  ...near.map(n => loadPic('maps.' + n, `assets/maps/${n}.webp`)),
+]).then(resize); };
 
 const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
 
 // ── 캐릭터: 한 장뿐인 그림을 휘어 걷는 동작 8장을 만든다 ──
 const WALK = 8, baked = new Map(), masks = new WeakMap();
-const MANY_LEGS = new Set(['monsters2', 'monsters13', 'monsters15', 'monsters11', 'monsters19']);
-const NO_LEGS = new Set(['monsters0', 'monsters1', 'monsters9', 'monsters12', 'monsters16', 'monsters8']);
+const MANY_LEGS = new Set(['monsters2', 'monsters13', 'monsters15', 'monsters11', 'monsters19', ...[0, 5, 8, 10, 16, 17, 18].map(n => 'monsters2/' + n)]);
+const NO_LEGS = new Set(['monsters0', 'monsters1', 'monsters9', 'monsters12', 'monsters16', 'monsters8', ...[2, 6, 7, 11, 12, 14, 19].map(n => 'monsters2/' + n)]); // 달온의 시트는 이름과 행 사이에 / 를 둔다. 붙여 쓰면 monsters 21행과 헷갈린다
+const legKey = (sheet, row) => sheet === 'monsters2' ? `${sheet}/${row}` : sheet + row;
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
 function bake(sheet, row, dir, hi) {
-  const key = `${sheet}${row}/${dir}/${hi}`;
+  const key = `${sheet}/${row}/${dir}/${hi}`;
   if (baked.has(key)) return baked.get(key);
   const k = hi ? 3 : 2, w = FW * k, h = FH * k, own = sheet === 'heroes' && ANIMATED.has(row);
   const line = [0, 2, 1, 1][dir], flip = dir === 3; // 동작 시트에서 이 방향의 줄
@@ -96,11 +102,11 @@ function bake(sheet, row, dir, hi) {
     set.walk = order.map(c => animCell(row, line, c, w, h, flip));
     return set;
   }
-  if (NO_LEGS.has(sheet + row)) return set;
+  if (NO_LEGS.has(legKey(sheet, row))) return set;
   const src = g.getImageData(0, 0, w, h), S0 = src.data;
   let sum = 0, cnt = 0;
   for (let y = 78 * k; y < 90 * k; y++) for (let x = 40 * k; x < 110 * k; x++) if (S0[(y * w + x) * 4 + 3] > 128) { sum += x; cnt++; }
-  const cx = cnt ? sum / cnt / k : 75, many = MANY_LEGS.has(sheet + row), side = dir > 1;
+  const cx = cnt ? sum / cnt / k : 75, many = MANY_LEGS.has(legKey(sheet, row)), side = dir > 1;
   const hip = many ? 62 : 68;
   for (let f = 0; f < WALK; f++) {
     const p = f / WALK * Math.PI * 2, out = g.createImageData(w, h), D = out.data;
@@ -190,7 +196,7 @@ function drawUnit(sheet, row, x, y, scale, o = {}) {
 // 직업마다 그림 속 머리의 자리가 다르다. 첫 장에서 머리를 찾아 두고 얼굴과 초상을 가운데에 놓는다
 const heads = new Map();
 function headOf(sheet, row) { // { pic, top, x, y: 칸 안의 머리 가운데와 정수리, l, r: 그림의 양 끝 }
-  const key = sheet + row;
+  const key = `${sheet}/${row}`;
   if (heads.has(key)) return heads.get(key);
   const own = sheet === 'heroes' && ANIMATED.has(row), pic = own ? img.anim[row] : img[sheet], top = own ? 0 : row * FH * SS;
   const c = mk(FW, FH), q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(pic, 0, top, FW * SS, FH * SS, 0, 0, FW, FH);
@@ -237,6 +243,10 @@ const flicker = (t, i) => .86 + .09 * Math.sin(t * 9 + i * 2.1) + .05 * Math.sin
 // 맵마다의 빛 [x, y, 반지름, 색, 세기]와 공기
 const FIRE = '#ff9a3c';
 const AIR = {
+  20: { air: 'dust', water: [[640, 190], [940, 170], [980, 290], [545, 500]], lights: [[258, 520, 70, FIRE, .5], [306, 500, 70, FIRE, .5], [156, 505, 80, FIRE, .35], [645, 655, 90, FIRE, .5], [715, 640, 90, FIRE, .5], [935, 515, 130, FIRE, .6], [790, 85, 150, '#ffe2a0', .5], [543, 400, 90, '#9fe8ff', .4]] },
+  21: { air: 'dust', water: [[260, 110], [480, 60], [250, 220], [420, 320], [820, 440], [160, 640], [400, 620]] },
+  22: { air: 'wisp', fog: '#2a5a6a', water: [[330, 150], [480, 200], [950, 690]], lights: [[330, 240, 110, '#5affc0', .5], [960, 320, 100, '#5affc0', .5], [1018, 436, 110, '#5affc0', .5], [936, 628, 130, '#5affc0', .5]] },
+  23: { air: 'dust', lights: [[365, 186, 130, FIRE, .6], [978, 204, 130, FIRE, .6]] },
   0: { air: 'firefly' }, 1: { air: 'dust' }, 2: { air: 'firefly', water: [[300, 640], [900, 480], [640, 690], [100, 650]] },
   3: { air: 'dust', lights: [[426, 232, 150, FIRE, .5], [338, 602, 150, FIRE, .5], [660, 562, 150, FIRE, .5]] },
   4: { air: 'leaf' }, 5: { air: 'leaf' }, 6: { air: 'firefly', fog: '#1c4a55' },
@@ -256,6 +266,14 @@ const AIR = {
 };
 // 앞에 서 있는 물체: 발이 base 보다 위쪽이면 물체 뒤로 가려진다
 const FRONTS = {
+  20: [[578, [[412, 530], [438, 490], [500, 462], [500, 440], [512, 428], [530, 410], [528, 392], [544, 376], [560, 392], [562, 412], [580, 430], [588, 452], [590, 462], [645, 485], [680, 530], [660, 568], [600, 588], [490, 588], [430, 570]]],
+       [640, [[246, 480], [276, 462], [290, 462], [318, 482], [318, 516], [300, 514], [292, 500], [292, 590], [300, 600], [296, 642], [260, 642], [258, 600], [276, 590], [276, 500], [268, 540], [248, 540]]],
+       [528, [[778, 394], [794, 394], [796, 526], [772, 528], [772, 518], [784, 512]]],
+       [655, [[780, 584], [806, 574], [900, 600], [884, 622], [888, 640], [850, 658], [800, 636], [812, 616]]],
+       [752, [[630, 622], [676, 590], [692, 590], [728, 606], [728, 660], [704, 658], [700, 630], [692, 628], [690, 752], [672, 752], [672, 630], [660, 678], [632, 678]]],
+       [752, [[716, 742], [766, 694], [806, 694], [862, 716], [862, 752], [716, 752]]]],
+  21: [[540, [[776, 516], [830, 466], [900, 464], [960, 506], [926, 538], [870, 546], [790, 536]]], [694, [[762, 580], [790, 590], [812, 582], [850, 584], [862, 636], [886, 660], [880, 694], [772, 700]]]],
+  22: [[432, [[585, 0], [640, 0], [634, 160], [630, 384], [650, 410], [636, 436], [560, 436], [540, 412], [568, 384], [574, 160]]], [640, [[214, 536], [238, 518], [282, 542], [284, 640], [216, 638]]]],
   0: [[490, [[438, 388], [464, 304], [570, 330], [602, 364], [584, 376], [590, 470], [560, 498], [480, 498], [460, 470], [464, 402]]]],
   3: [[330, [[412, 322], [424, 260], [414, 222], [426, 204], [438, 222], [430, 262], [442, 322]]], [694, [[316, 692], [330, 620], [322, 590], [334, 560], [346, 590], [340, 622], [362, 692]]], [662, [[642, 660], [654, 590], [646, 560], [658, 528], [672, 560], [664, 592], [682, 660]]]],
   5: [[455, [[250, 350], [284, 312], [300, 318], [356, 318], [358, 380], [318, 400], [316, 462], [292, 462], [290, 412], [254, 420]]],

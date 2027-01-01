@@ -19,14 +19,15 @@ const starNeed = lv => 5000 + 150 * Math.min(lv, STAR_TOP);
 const starRank = id => save.star.spent[id] || 0;
 const starOf = id => starRank(id) * STARS.find(s => s.id === id).per;
 const starLeft = () => Math.min(save.star.lv, STAR_TOP) - STARS.reduce((sum, s) => sum + starRank(s.id), 0);
-const starOpen = () => Object.values(save.heroes).some(rec => rec.lv >= MAX_LEVEL);
+const starOpen = () => Object.values(save.heroes).some(rec => rec.lv >= BASE_LEVEL); // 한도가 풀려도 열린 채로 둔다
+const starRest = () => !save.party.some(id => save.heroes[id].lv >= topLevel()); // 쌓을 사람이 없어 쉬는 중인가
 
 const starBar = () => Math.min(1, save.star.xp / starNeed(save.star.lv)); // 다음 별빛까지 찬 만큼
 let starNews = 0; // 아직 알리지 않은 오른 레벨 수
 
 // 출전한 영웅 가운데 최고 레벨인 사람의 비율만큼 쌓는다. 오른 레벨 수를 돌려준다. 점수를 다 받은 뒤로는 레벨마다 밤이슬을 하나 준다
 function gainStar(amount) {
-  const star = save.star, full = save.party.filter(id => save.heroes[id].lv >= MAX_LEVEL).length;
+  const star = save.star, full = save.party.filter(id => save.heroes[id].lv >= topLevel()).length;
   let ups = 0;
   star.xp += amount * full / save.party.length;
   while (star.xp >= starNeed(star.lv)) { star.xp -= starNeed(star.lv); star.lv++; ups++; if (star.lv > STAR_TOP) save.mats.dew++; }
@@ -52,9 +53,9 @@ const starLoose = n => starRank('scale') ? Math.floor(n * (1 + starOf('scale')) 
 // ── 정비 화면의 별빛 탭 ──
 const starPct = v => `${Math.round(v * 1000) / 10}%`;
 function starTab() {
-  if (!starOpen()) return `<div class="bar"><b>아직 열리지 않았습니다</b></div><p>영웅 하나가 레벨 ${MAX_LEVEL}이 되면 열립니다.</p>`;
+  if (!starOpen()) return `<div class="bar"><b>아직 열리지 않았습니다</b></div><p>영웅 하나가 레벨 ${BASE_LEVEL}이 되면 열립니다.</p>`;
   const { lv, xp } = save.star, left = starLeft(), need = starNeed(lv), full = lv >= STAR_TOP, used = STARS.some(s => starRank(s.id));
-  return `<div class="starhead"><h3>별빛 레벨 ${lv}</h3><div><u><s style="width:${starBar() * 100}%"></s></u><small>${full ? '다음 밤이슬까지' : '다음 별빛까지'} ${Math.max(0, Math.ceil(need - xp)).toLocaleString()}</small></div></div>
+  return `<div class="starhead"><h3>별빛 레벨 ${lv}</h3><div><u><s style="width:${starBar() * 100}%"></s></u><small>${starRest() ? `레벨 ${topLevel()}이 되면 다시 쌓입니다` : `${full ? '다음 밤이슬까지' : '다음 별빛까지'} ${Math.max(0, Math.ceil(need - xp)).toLocaleString()}`}</small></div></div>
     <div class="bar starbar"><b>남은 별빛 점수 ${left}</b><span>원정대 모두에게 붙습니다 · 마을에서는 언제든 되돌릴 수 있습니다</span><button data-act="starreset" ${used ? '' : 'disabled'}>모두 되돌리기</button></div>
     <div class="scroll" data-scroll="star"><div class="stars">${STARS.map(s => { const r = starRank(s.id);
       return `<div class="star${r ? ' lit' : ''}"><div><b>${s.name} <em>${r} / ${STAR_MAX}</em></b><span class="${r ? 'now' : ''}">${r ? s.text(starPct(r * s.per)) : '아직 올리지 않음'}</span>${s.note ? `<small>${s.note}</small>` : ''}

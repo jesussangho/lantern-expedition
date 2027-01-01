@@ -33,7 +33,7 @@ function readMove(raw) {
   if (!s || typeof s !== 'object' || !plain(s)) throw bad;
   const ids = Object.keys(s.heroes || {});
   if (!ids.length || !Array.isArray(s.party) || !Array.isArray(s.items) || !Array.isArray(s.cleared)) throw bad;
-  if (!ids.every(id => HEROES[id] && whole(s.heroes[id]?.lv, 1, MAX_LEVEL))) throw bad;
+  if (!ids.every(id => HEROES[id] && whole(s.heroes[id]?.lv, 1, s.flags?.dalon ? FAR_LEVEL : BASE_LEVEL))) throw bad;
   if (!s.party.length || s.party.length > PARTY_SIZE || new Set(s.party).size !== s.party.length || !s.party.every(id => s.heroes[id])) throw bad;
   if (s.gold !== undefined && !(Number.isFinite(s.gold) && s.gold >= 0)) throw bad;
   const mine = save;
@@ -73,7 +73,7 @@ function undoMove() {
 const moveRows = s => [
   ['마지막 저장', whenText(s?.at)],
   ['가장 높은 레벨', s ? `Lv.${Math.max(...Object.values(s.heroes).map(r => r.lv))}${s.star?.lv ? ` · 별빛 ${s.star.lv}` : ''}` : '—'],
-  ['되찾은 지역', s ? `${s.cleared.filter(Boolean).length} / ${REGIONS.length}` : '—'],
+  ['되찾은 지역', s ? `${lampCount(s)}` : '—'],
   ['가장 깊은 밤', s?.nightBest ? nightName(s.nightBest) : '—'],
   ['동료 · 장비', s ? `${Object.keys(s.heroes).length}명 · ${s.items.length}개` : '—'],
   ['골드', s ? Math.floor(s.gold || 0).toLocaleString() : '—'],

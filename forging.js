@@ -54,24 +54,24 @@ function play(c, frame) {
   requestAnimationFrame(step);
 }
 
-// 고른 직업의 장비 그림을 한 가지 색의 실루엣으로. 그림이 없으면 null
-function gearShape(slot, who, tint) {
-  const pic = img.icons?.[slot];
-  if (who === null || !pic?.width) return null;
-  const c = document.createElement('canvas'), g = c.getContext('2d'), n = gearCell(slot, who), s = pic.width / ICON_COLS[slot];
+// 만들 장비의 그림을 한 가지 색의 실루엣으로. 그림이 없으면 null
+function gearShape(slot, who, relic, tint) {
+  const [sheet, n] = gearCell(slot, who, relic), cols = ICON_GRID[sheet][0], pic = img.icons?.[sheet];
+  if (!pic?.width) return null;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), s = pic.width / cols;
   c.width = c.height = s;
-  g.drawImage(pic, n % ICON_COLS[slot] * s, (n / ICON_COLS[slot] | 0) * s, s, s, 0, 0, s, s);
+  g.drawImage(pic, n % cols * s, (n / cols | 0) * s, s, s, 0, 0, s, s);
   g.globalCompositeOperation = 'source-in'; g.fillStyle = tint; g.fillRect(0, 0, s, s);
   return c;
 }
-// 만드는 동안. who: 누구의 장비인지(유일은 null), motes: 모여드는 재료의 색, pair: 서로 돌다 하나가 되는 것들의 색(신화는 전설 둘, 유일은 신화와 전리품 셋). 누르면 바로 결과로 넘어간다
-function showForging({ rarity, slot, who = null, motes, pair }, done) {
+// 만드는 동안. who: 누구의 장비인지, relic: 유일이면 그 id, motes: 모여드는 재료의 색, pair: 서로 돌다 하나가 되는 것들의 색(신화는 전설 둘, 유일은 신화와 전리품 셋). 누르면 바로 결과로 넘어간다
+function showForging({ rarity, slot, who, relic, motes, pair }, done) {
   let over = false, timer = 0;
   const end = () => { if (over) return; over = true; clearTimeout(timer); done(); };
   timer = setTimeout(end, forgingTime(rarity) * 1000); // 창이 가려져 그림이 멈춰도 결과는 나온다
   if (calm()) return;
   const { c, g, w, h } = forgeCanvas(), x = w / 2, y = h * .44, hits = FORGING.hits[rarity], color = RARITY[rarity].color;
-  const hot = gearShape(slot, who, '#ff9d45'), white = hot && gearShape(slot, who, '#fff6dc');
+  const hot = gearShape(slot, who, relic, '#ff9d45'), white = hot && gearShape(slot, who, relic, '#fff6dc');
   c.onclick = end;
   bits.length = 0;
   const dust = Array.from({ length: 34 }, (_, i) => ({ a: Math.random() * 6.3, r: 130 + Math.random() * 130, wait: Math.random() * .3, color: motes[i % motes.length] }));
