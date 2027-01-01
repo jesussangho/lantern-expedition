@@ -60,9 +60,14 @@ function setDoze(on) {
 }
 function dozeTick(sec) {
   tallyTick(sec);
-  const show = autoOn() && touchOn && !autoEl.hidden && !S.choice && !S.camp && !dozing;
+  // 오토가 도는 동안에는 카드, 장면 전환, 다시 출발을 기다리는 때에도 늘 보인다
+  const show = touchOn && !dozing && !!S && (autoOn() || againOn()) && !paused && !film && autoAskEl.hidden && campEl.hidden && titleEl.hidden;
   if (dozeBtn.hidden === show) dozeBtn.hidden = !show;
-  if (show) Object.assign(dozeBtn.style, { left: autoEl.style.left, top: parseFloat(autoEl.style.top) + (innerWidth >= innerHeight ? 46 : 104) + 'px' });
+  if (show) {
+    const x = parseFloat(autoEl.style.left), y = parseFloat(autoEl.style.top), wide = innerWidth >= innerHeight, pick = S.choice || S.camp; // 카드가 뜨면 제목을 가리지 않게 오토 단추 곁으로 비킨다
+    const [dx, dy] = pick ? wide ? [66, 0] : [0, 50] : [0, wide ? 46 : 104];
+    Object.assign(dozeBtn.style, { left: x + dx + 'px', top: y + dy + 'px' });
+  }
   if (!dozing) return;
   if (!S) return setDoze(false);
   if (dozeTap && performance.now() - dozeTap > 1500) { dozeTap = 0; dozeDrawn = 0; }

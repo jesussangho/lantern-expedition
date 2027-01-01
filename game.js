@@ -1378,7 +1378,7 @@ const stick = { x: 0, y: 0 }; // 이동 스틱 (touch.js)
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame); // 한 장면에서 오류가 나도 게임이 멈춰 버리지 않게 먼저 예약한다
-  const sec = (now - last) / 1000 || 0, dt = Math.min(.05, sec);
+  const sec = Math.max(0, (now - last) / 1000) || 0, dt = Math.min(.05, sec);
   if (!dozing) pace(now - last);
   ctx.setTransform(R, 0, 0, R, 0, 0);
   last = now;
