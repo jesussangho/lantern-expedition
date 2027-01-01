@@ -112,7 +112,7 @@ for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) padEl.add
 
 // 지금 화면에 맞는 단추 묶음
 function padNow() {
-  if (!touchOn || paused || !campEl.hidden || !titleEl.hidden || talking || asking) return 'none';
+  if (!touchOn || paused || !autoAskEl.hidden || !campEl.hidden || !titleEl.hidden || talking || asking) return 'none';
   if (film) return 'film';
   if (V) return 'town';
   if (!S || S.scene) return 'none';

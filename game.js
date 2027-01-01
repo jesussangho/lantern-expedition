@@ -101,7 +101,7 @@ function updatePortals() {
   const me = leader(), list = portals();
   if (!S.armed) { S.armed = list.every(p => dist(me, p) > 70); return; }
   const p = list.find(p => dist(me, p) < 40);
-  if (!p) return;
+  if (!p || autoOn() && !S.auto?.steer && S.auto?.key !== 'door' + p.to) return; // 오토가 싸우다 밟은 문으로는 나가지 않는다
   if (p.to === 'road') { S.armed = false; return openRoads(); }
   sfx('portal');
   enterRoom(p.to, p.at && { x: p.at[0], y: p.at[1] });
@@ -521,6 +521,7 @@ function move(e, dx, dy, speed, dt) {
 }
 
 const rollCool = h => .9 * (1 - Math.min(.6, has(h, 'dashCool')));
+function rollNow(h) { h.dash = .22; h.dashCool = rollCool(h); sfx('dash'); onRoll(h); boonRoll(h); }
 const ROLL_MODS = ['nightEdge', 'ambush', 'fireDash', 'shockDash', 'dashCool'];
 function updateHero(h, i, dt) {
   h.cool -= dt; h.cools = h.cools.map(c => Math.max(0, c - dt)); h.dash -= dt; h.dashCool -= dt;
@@ -536,8 +537,9 @@ function updateHero(h, i, dt) {
     if (keys.has('KeyW') || keys.has('ArrowUp')) dy -= 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) dy += 1;
     dx += stick.x; dy += stick.y;
+    if (autoOn()) { const go = autoTurn(h, dt, !!(dx || dy)); if (h !== leader()) return; if (!dx && !dy) [dx, dy] = go; } // auto.js
     if (dx || dy) face(h, dx, dy);
-    if (pressed.has('Space') && h.dashCool <= 0) { h.dash = .22; h.dashCool = rollCool(h); sfx('dash'); onRoll(h); boonRoll(h); }
+    if (pressed.has('Space') && h.dashCool <= 0) rollNow(h);
     if (keys.has('KeyJ') || keys.has('Mouse')) attack(h);
     if (pressed.has('KeyK')) useSkill(h, 0);
     if (pressed.has('KeyL')) useSkill(h, 1);
@@ -974,7 +976,7 @@ function tapTwice(box, n) {
 }
 function liftMark(x, y, w, h) { // 들린 카드의 테두리와 안내
   ctx.save(); ctx.strokeStyle = '#ffe9a0'; ctx.lineWidth = 3; rr(ctx, x - 3, y - 3, w + 6, h + 6, 7); ctx.stroke(); ctx.restore();
-  hint('한 번 더 눌러 고르기', x + w / 2, y + h - 16, 13);
+  hint(autoOn() ? '오토가 고른 것' : '한 번 더 눌러 고르기', x + w / 2, y + h - 16, 13);
 }
 function drawChoice() {
   if (S.choice.kind === 'road') return drawRoads();
@@ -1380,15 +1382,20 @@ function frame(now) {
   last = now;
   score();
   let state;
-  if (paused) { /* 뒤의 장면만 그대로 그린다 */ }
+  if (paused || !autoAskEl.hidden) { /* 뒤의 장면만 그대로 그린다 */ }
   else if (film) updateFilm(dt);
   else if (talking) { talkTick(dt); if (S) { S.time += dt; S.roomTime += dt; } else if (V) V.time += dt; // 대화 중에도 화면은 밝아지고 사람들은 숨을 쉰다
     if (pressed.has('Space') || pressed.has('Enter')) nextLine(); }
   else if (asking) { if (S) S.time += dt; updateAsk(); }
   else if (V) { if (campEl.hidden) updateTown(dt); } // 창이 열려 있으면 뒤의 마을은 멈춘다
-  else if (S) state = update(dt);
+  else if (S) for (let n = autoSpeed(); n > 0; n--) { // 오토 ×2 는 한 프레임에 두 번 흐른다
+    state = update(dt);
+    if (n > 1 && state !== 'frozen') pressed.clear();
+    if (!S || V || paused || film || talking || asking) break;
+  }
   if (state !== 'frozen') pressed.clear();
-  padTick();
+  autoPick(dt);
+  padTick(); autoTick();
   if (film) drawFilm(); else if (S) draw(); else if (V) drawTown(); else drawBackdrop(dt);
 }
 

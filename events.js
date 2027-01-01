@@ -1,12 +1,12 @@
 'use strict';
 // 뜻밖의 사건: 길에서 만나 말을 듣고 하나를 고른다. 어떤 선택은 나중 방까지 따라온다.
 // 새 사건은 TALES 에 더한다. at: 지역 번호(없으면 어디서나), cast: [그림, 행, 옆으로, 방향], lines/options 는 만나는 순간에 불린다.
-// option: { t 보일 말, h 알려진 대가, no 못 고르는 까닭, go() 결과. 대사 배열을 돌려주고, again 을 돌려주면 다시 고른다 }
+// option: { t 보일 말, gain 글에 없는 보상(오토가 본다), h 알려진 대가, no 못 고르는 까닭, go() 결과. 대사 배열을 돌려주고, again 을 돌려주면 다시 고른다 }
 const me_ = line => ['me', line];
 const withClass = (...ids) => S.party.find(h => h.hp > 0 && ids.includes(h.id));
 const coin = n => Math.round(n * (1 + S.tier * .6) / 10) * 10;
 function gainGold(n) { save.gold += n; say(leader().x, leader().y - 130, `골드 ${n > 0 ? '+' : ''}${n}`, '#ffd56a', 20); sfx('pick'); persist(); }
-const payFor = (n, o) => ({ ...o, h: `골드 ${n}${o.h ? ` · ${o.h}` : ''}`, no: save.gold < n && '골드가 모자라다', go: () => { gainGold(-n); return o.go(); } });
+const payFor = (n, o) => ({ ...o, cost: n, h: `골드 ${n}${o.h ? ` · ${o.h}` : ''}`, no: save.gold < n && '골드가 모자라다', go: () => { gainGold(-n); return o.go(); } });
 function bleed(frac) { for (const h of living()) { h.hp = Math.max(1, h.hp - h.max * frac); h.hurt = .2; } S.shake = .25; sfx('hit'); }
 function mend(frac) { for (const h of living()) h.hp = Math.min(h.max, h.hp + h.max * frac); effect(6, leader().x, leader().y - 40, 240, .8); sfx('holy'); }
 function freeBoon() { const list = boonOffer(); if (list.length) { S.choice = { list, t: 0, free: true }; keys.clear(); } }
@@ -37,13 +37,13 @@ const TALES = [
         ? (mend(.5), [me_('…맛있다. 왜 맛있지?'), ['goblin', '거 봐! 넣었잖아!']])
         : (bleed(.15), [me_('장화 맛이다. 아니, 장화가 들어 있다.'), ['goblin', '아, 내 장화.']]) },
       { t: '솥을 걷어찬다', h: '떼로 덤빈다 · 이기면 장비', go: () => { brawl([3, 3, 3, 4], () => giveItem(1)); return [['goblin', '저녁이! 우리 저녁이!!']]; } },
-      { t: '말싸움하는 틈에 짐을 뒤진다', h: '도적·암살자가 나선다', no: !withClass(2, 6) && '손이 빠른 사람이 없다', go: () => { giveItem(0); gainGold(coin(40)); return [me_('아직도 소금 얘기를 하고 있다.')]; } }] },
+      { t: '말싸움하는 틈에 짐을 뒤진다', gain: 'both', h: '도적·암살자가 나선다', no: !withClass(2, 6) && '손이 빠른 사람이 없다', go: () => { giveItem(0); gainGold(coin(40)); return [me_('아직도 소금 얘기를 하고 있다.')]; } }] },
   // ── 버려진 광산 ──
   { id: 'knock', at: 1, label: '벽을 두드리는 소리', cast: [['fire', .5]],
     lines: () => [me_('무너진 벽 너머에서 소리가 난다. 똑, 똑똑. 똑, 똑똑.'), me_('박자가 있다. 사람이다. 아마도.')],
     options: () => [
-      { t: '맨손으로 파낸다', h: '모두 체력 -18%', go: () => { bleed(.18); gainGold(coin(90)); return [['miner', '살았다! 저쪽이 물길이오. 이건 내 품삯인데, 댁이 가지시오.'], ['miner', '그런데 말이오. 두드린 건 내가 아니오. 나도 듣고만 있었소.']]; } },
-      { t: '버팀목째 밀어 버린다', h: '전사·기사·무도가·야만전사', no: !withClass(0, 4, 5, 9) && '힘쓸 사람이 없다', go: () => { gainGold(coin(90)); return [['miner', '아이고, 문을 그렇게 여는 사람은 처음 보네.']]; } },
+      { t: '맨손으로 파낸다', gain: 'gold', h: '모두 체력 -18%', go: () => { bleed(.18); gainGold(coin(90)); return [['miner', '살았다! 저쪽이 물길이오. 이건 내 품삯인데, 댁이 가지시오.'], ['miner', '그런데 말이오. 두드린 건 내가 아니오. 나도 듣고만 있었소.']]; } },
+      { t: '버팀목째 밀어 버린다', gain: 'gold', h: '전사·기사·무도가·야만전사', no: !withClass(0, 4, 5, 9) && '힘쓸 사람이 없다', go: () => { gainGold(coin(90)); return [['miner', '아이고, 문을 그렇게 여는 사람은 처음 보네.']]; } },
       { t: '대답하지 않는다', go: () => { S.tale.knock = true; return [me_('걸음을 옮기자 소리도 따라온다. 똑, 똑똑.')]; } }] },
   { id: 'scale', at: 1, label: '저울을 든 코볼트', cast: [['monsters', 4, 0, 0]],
     lines: () => [['kobold', '무게 재 드려요. 골드 올리면 저울이 먹거나, 저울이 토하거나.'], ['kobold', '저요? 저는 그냥 저울 들고 있는 거예요. 직업이에요.']],
@@ -95,7 +95,7 @@ const TALES = [
     options: () => [
       { t: '“혼자 타지 않는다.”', go: () => { const keep = S.foes.filter((f, i) => f.elite || f.thief || i % 2), n = S.foes.length - keep.length; S.foes = keep; for (const h of S.party) addShield(h, h.max * .3); return [['guard', '…통과.'], me_(n ? '창 부딪는 소리가 성벽을 따라 번진다. 보초들이 자리를 뜬다.' : '둘이 나란히 길을 비킨다.')]; } },
       { t: '“꺼지지 않는다.”', go: () => { brawl([6, 6, 14], null, f => makeElite(f)); return [['guard', '틀렸다. 지기들은 꺼진다는 걸 안다.']]; } },
-      { t: '“…불이지 뭐.”', go: () => { brawl([6, 6], () => gainGold(coin(50))); return [['guard', '하.'], ['guard', '웃겼으니 둘만 간다.']]; } }] },
+      { t: '“…불이지 뭐.”', gain: 'gold', go: () => { brawl([6, 6], () => gainGold(coin(50))); return [['guard', '하.'], ['guard', '웃겼으니 둘만 간다.']]; } }] },
   { id: 'plate', at: 4, label: '비어 있는 갑옷', cast: [['monsters', 18, 0, 0]],
     lines: () => [me_('갑옷이 혼자 서 있다. 안은 비었다. 가슴판에 글씨가 있다.'), me_('「입으면 지켜 준다. 벗는 법은 적지 않는다.」')],
     options: () => [
@@ -141,7 +141,7 @@ const TALES = [
     lines: () => [['duelist', '아흔아홉을 이겼다. 백 번째를 기다린 지 석 달이다.'], ['duelist', '아무도 안 오더군. 길을 잘못 골랐나.']],
     options: () => [
       { t: '받아 준다', h: '강한 상대 하나 · 이기면 고급 장비', go: () => { brawl([S.tier > 2 ? 18 : 6], () => giveItem(1), named('아흔아홉 번 이긴 자', S.tier > 2 ? 1.2 : 2.2)); return [['duelist', '고맙다. 투구를 쓰마. 이 얼굴은 보여 주기 부끄러워서.']]; } },
-      { t: '“당신이 백 번째를 이긴 걸로 합시다.”', go: () => { gainGold(coin(30)); return [['duelist', '…그래도 되나?'], ['duelist', '백 번 이겼다. 백 번 이겼어! 이거 받게!']]; } },
+      { t: '“당신이 백 번째를 이긴 걸로 합시다.”', gain: 'gold', go: () => { gainGold(coin(30)); return [['duelist', '…그래도 되나?'], ['duelist', '백 번 이겼다. 백 번 이겼어! 이거 받게!']]; } },
       { t: '다른 길을 알려 준다', go: () => { mend(.3); return [['duelist', '사람 많은 길이 있다고? 진작 말하지. 이 약은 이제 짐이군.']]; } }] },
 ];
 // 사건에서 말하는 이들: [이름, 그림 행, 그림 시트]
