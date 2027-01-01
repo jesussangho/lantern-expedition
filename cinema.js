@@ -164,6 +164,7 @@ function renderPause() {
   pauseEl.innerHTML = `<section><h1>${S || V ? '잠시 멈춤' : '설정'}</h1><label>소리<button data-p="mute">${muteText()}</button></label>${row('music', '음악')}${row('sfx', '효과음')}
     <label>화면 흔들림<button data-p="shake">${volume.shake ? '켜짐' : '꺼짐'}</button></label>
     <label>오토가 먼저 챙길 것<button data-p="autofor">${AUTO_FOR[autoFor]}</button></label>
+    <label>오토가 끝나면 다시 출발<button data-p="again">${autoAgain ? '켜짐' : '꺼짐'}</button></label>${tallyLine() ? `<p class="tally">${tallyLine()}</p>` : ''}
     ${touchOn ? `<label>왼손잡이<button data-p="left">${volume.left ? '켜짐' : '꺼짐'}</button></label><label>단추 크기<button data-p="pad">${PAD_SIZES[volume.pad][0]}</button></label>` : ''}
     ${touchOn ? '<dl><dt>둥근 스틱</dt><dd>누른 채 밀어 이동</dd><dt>둥근 단추</dt><dd>공격 · 구르기 · 기술 · 필살기</dd><dt>위쪽 카드</dt><dd>영웅 바꾸기</dd><dt>위쪽 오토</dt><dd>대신 싸우기 · 두 배 빠르게</dd></dl>' : `<dl><dt>WASD · 방향키</dt><dd>이동</dd><dt>J · 마우스</dt><dd>공격</dd><dt>K · L · I</dt><dd>기술 · 필살기</dd><dt>Space</dt><dd>구르기 · 대화</dd><dt>1 · 2 · 3</dt><dd>영웅 바꾸기</dd><dt>O</dt><dd>오토 · 두 배 빠르게</dd></dl>`}
     ${S?.boon.length ? `<dl>${S.boon.map(boonOf).map(b => `<dt>${b.name}</dt><dd>${b.desc.join(' ')}${resonant(b.id) ? ` · 공명: ${b.echo}` : ''}</dd>`).join('')}</dl>` : ''}
@@ -182,6 +183,7 @@ pauseEl.addEventListener('click', e => {
   moveAct(act);
   if (act === 'mute') { toggleMute(); renderPause(); }
   if (act === 'shake') { volume.shake = !volume.shake; keepVolume(); renderPause(); }
+  if (act === 'again') { setAgain(); renderPause(); }
   if (act === 'autofor') { setAutoFor(autoFor === 'gold' ? 'gear' : 'gold'); renderPause(); }
   if (act === 'left') { volume.left = !volume.left; keepVolume(); placePads(); renderPause(); }
   if (act === 'pad') { volume.pad = (volume.pad + 1) % PAD_SIZES.length; keepVolume(); placePads(); renderPause(); }

@@ -1319,6 +1319,7 @@ function drawHud() {
     slab(x, y, w, S.gift ? 286 : 230, { gems: true });
     goldText(S.over.won ? (S.region.dragon ? '어둠이 걷혔다' : `${S.region.name} 정복!`) : S.night ? `${nightName(S.night.n)}에 불이 꺼졌다` : '원정대가 쓰러졌다', VW / 2, y + 62, 34);
     [['원정 시간', `${m}:${s}`], ['경험치', `+${Math.round(S.xp)}`], ['얻은 장비', `${S.loot.length}개`]].forEach(([a, b], i) => { const cx = VW / 2 + (i - 1) * 140; text(a, cx, y + 104, 12, '#bdb7a6'); text(b, cx, y + 130, 20, PARCH); });
+    if (againText()) hint(againText(), VW / 2, y - 26, 15);
     if (!touchOn) hint(S.over.won || S.night ? 'Enter — 마을로' : 'R — 마지막 등불에서 다시   ·   Enter — 마을로', VW / 2, y + (S.gift ? 248 : 186), 14);
     if (S.gift) { text(`「${itemName(S.gift, null)}」 · 수호석 1개`, VW / 2, y + 168, 17, RARITY[LEGEND].color, 'center', TITLE); fit(effectText(uniquesOf(S.gift)[0][2]), VW / 2, y + 194, 13, PARCH, 'center', w - 40); }
   }
@@ -1376,13 +1377,13 @@ const stick = { x: 0, y: 0 }; // 이동 스틱 (touch.js)
 let last = 0;
 function frame(now) {
   requestAnimationFrame(frame); // 한 장면에서 오류가 나도 게임이 멈춰 버리지 않게 먼저 예약한다
-  const dt = Math.min(.05, (now - last) / 1000 || 0);
-  pace(now - last);
+  const sec = (now - last) / 1000 || 0, dt = Math.min(.05, sec);
+  if (!dozing) pace(now - last);
   ctx.setTransform(R, 0, 0, R, 0, 0);
   last = now;
   score();
   let state;
-  if (paused || !autoAskEl.hidden) { /* 뒤의 장면만 그대로 그린다 */ }
+  if (paused || !autoAskEl.hidden || !awayEl.hidden) { /* 뒤의 장면만 그대로 그린다 */ }
   else if (film) updateFilm(dt);
   else if (talking) { talkTick(dt); if (S) { S.time += dt; S.roomTime += dt; } else if (V) V.time += dt; // 대화 중에도 화면은 밝아지고 사람들은 숨을 쉰다
     if (pressed.has('Space') || pressed.has('Enter')) nextLine(); }
@@ -1395,7 +1396,8 @@ function frame(now) {
   }
   if (state !== 'frozen') pressed.clear();
   autoPick(dt);
-  padTick(); autoTick();
+  padTick(); autoTick(); dozeTick(sec); awayTick();
+  if (dozing) return; // 절전 중에는 그리지 않는다
   if (film) drawFilm(); else if (S) draw(); else if (V) drawTown(); else drawBackdrop(dt);
 }
 

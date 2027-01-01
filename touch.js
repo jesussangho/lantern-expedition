@@ -170,7 +170,7 @@ addEventListener('gesturestart', e => e.preventDefault()); // 아이폰의 두 �
 document.addEventListener('visibilitychange', () => { // 전화가 오거나 다른 앱으로 가면 멈춘다
   if (!document.hidden) return;
   releasePads();
-  if (touchOn && !paused && campEl.hidden && !talking && !asking && !film && (V || S && !S.over)) openPause();
+  if (touchOn && !dozing && !paused && campEl.hidden && !talking && !asking && !film && (V || S && !S.over)) openPause();
 });
 placePads();
 if (fingers) setTouch(true); // 손가락이 기본인 기기는 처음부터

@@ -13,11 +13,32 @@ function setAutoFor(v) { autoFor = v; keep.set(AUTO_FOR_KEY, v); }
 // 켜기 전에 무엇을 먼저 챙길지 묻는다. 묻는 동안 싸움은 멈춘다
 function askAuto() {
   releasePads(); keys.clear(); pressed.clear(); sfx('ui');
-  autoAskEl.innerHTML = `<section><h2>오토로 무엇을 먼저 챙길까요?</h2>${[['gold', '갈림길과 사건에서 골드를 고릅니다'], ['gear', '갈림길과 사건에서 장비를 고릅니다']].map(([k, s], i) => `<button data-for="${k}" class="${k === autoFor ? 'on' : ''}"><b>${touchOn ? '' : `<kbd>${i + 1}</kbd> `}${AUTO_FOR[k]}</b><small>${s}</small></button>`).join('')}<button data-for="">그만두기</button></section>`;
+  renderAsk();
   autoAskEl.hidden = false; autoTick();
 }
-function endAsk(v) { autoAskEl.hidden = true; keys.clear(); pressed.clear(); if (v) { setAutoFor(v); setAuto(1); } else sfx('ui'); }
-autoAskEl.addEventListener('click', e => { const b = e.target.closest('[data-for]'); if (b) endAsk(b.dataset.for); else if (e.target === autoAskEl) endAsk(''); });
+function renderAsk() {
+  autoAskEl.innerHTML = `<section><h2>오토로 무엇을 먼저 챙길까요?</h2>${[['gold', '갈림길과 사건에서 골드를 고릅니다'], ['gear', '갈림길과 사건에서 장비를 고릅니다']].map(([k, s], i) => `<button data-for="${k}" class="${k === autoFor ? 'on' : ''}"><b>${touchOn ? '' : `<kbd>${i + 1}</kbd> `}${AUTO_FOR[k]}</b><small>${s}</small></button>`).join('')}<button data-again>${touchOn ? '' : '<kbd>3</kbd> '}끝나면 다시 출발: ${autoAgain ? '켜짐' : '꺼짐'}</button><button data-for="">그만두기</button></section>`;
+}
+function endAsk(v) { autoAskEl.hidden = true; keys.clear(); pressed.clear(); if (v) { setAutoFor(v); startTally(); setAuto(1); } else sfx('ui'); }
+autoAskEl.addEventListener('click', e => { if (e.target.closest('[data-again]')) { setAgain(); return renderAsk(); } const b = e.target.closest('[data-for]'); if (b) endAsk(b.dataset.for); else if (e.target === autoAskEl) endAsk(''); });
+
+// ── 반복 원정 ──
+// 결과 화면에서 잠깐 쉬고 다시 떠난다. 이겼으면 같은 지역, 쓰러졌으면 마지막 등불부터, 끝없는 밤은 첫 밤부터.
+// 처음 되찾은 지역은 마을에 들을 이야기가 있어 멈추고, 세 번 이어 쓰러져도 멈춘다
+const AGAIN_KEY = 'lantern-auto-again', AGAIN_WAIT = 6, AGAIN_FALLS = 3;
+let autoAgain = keep.get(AGAIN_KEY) !== '0', falls = 0;
+function setAgain() { autoAgain = !autoAgain; keep.set(AGAIN_KEY, autoAgain ? '1' : '0'); sfx('ui'); }
+function judgeRun() { // 원정이 끝났을 때 한 번
+  falls = S.over.won || S.night?.n > 1 ? 0 : falls + 1;
+  S.stop = S.first ? '처음 되찾은 지역입니다. 마을로 돌아가 보세요' : falls >= AGAIN_FALLS ? `${AGAIN_FALLS}번 이어 쓰러져 멈췄습니다` : '';
+  if (S.stop) falls = 0;
+}
+const againOn = () => !!S?.over && autoLv > 0 && autoAgain && !S.stop;
+const againText = () => againOn() ? `${Math.max(1, Math.ceil(AGAIN_WAIT - S.over.t))}초 뒤 다시 출발합니다` : S?.over && autoLv > 0 && autoAgain ? S.stop : '';
+function goAgain() {
+  if (S.night) return departNight();
+  if (S.over.won) departTo(S.regionId); else retry();
+}
 
 // ── 어디로 갈까 ──
 // { x, y, near 이만큼 다가가면 선다, foe 싸울 상대, key 같은 목표인지 }
@@ -150,6 +171,8 @@ function autoAnswer(list) { // 먼저 챙기기로 한 것이 나오는 말을 �
 }
 let autoWait = 0;
 function autoPick(dt) { // 프레임마다: 대화, 선택지, 카드, 모닥불
+  if (S?.over && S.stop == null && autoLv) judgeRun();
+  if (againOn() && S.over.t > AGAIN_WAIT && !paused && !film && !talking && campEl.hidden) return goAgain();
   if (!autoOn() || paused || !autoAskEl.hidden || film || !campEl.hidden) return;
   dt *= autoSpeed();
   if (talking) { autoWait = talking.shown >= talking.lines[talking.i][1].length ? autoWait + dt : 0; if (autoWait > 1.1) { autoWait = 0; nextLine(); } return; }
@@ -180,7 +203,7 @@ function autoTick() {
     autoEl.ariaLabel = ['오토 꺼짐', '오토 켜짐', '오토 두 배 빠르게'][autoLv];
   }
   // 손을 대지 않는 동안 휴대폰 화면이 꺼지지 않게 한다
-  const want = autoOn() && !paused && !document.hidden;
+  const want = (autoOn() || againOn()) && !paused && !document.hidden;
   if (want && !awake && navigator.wakeLock) { awake = {}; navigator.wakeLock.request('screen').then(l => { awake = l; l.addEventListener('release', () => { awake = null; }); }, () => { awake = { failed: true }; }); }
   if (!want && awake) { awake.release?.(); awake = null; }
 }
@@ -190,6 +213,6 @@ autoEl.addEventListener('click', nextAuto);
 addEventListener('keydown', e => {
   if (autoAskEl.hidden || e.repeat) return;
   e.stopImmediatePropagation(); e.preventDefault();
-  if (e.code === 'Digit1') endAsk('gold'); else if (e.code === 'Digit2') endAsk('gear'); else if (e.code === 'Escape' || e.code === 'KeyO') endAsk('');
+  if (e.code === 'Digit1') endAsk('gold'); else if (e.code === 'Digit2') endAsk('gear'); else if (e.code === 'Digit3') { setAgain(); renderAsk(); } else if (e.code === 'Escape' || e.code === 'KeyO') endAsk('');
 }, true);
 addEventListener('keydown', e => { if (e.code === 'KeyO' && !e.repeat && !autoEl.hidden) nextAuto(); });

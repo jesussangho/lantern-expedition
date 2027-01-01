@@ -59,7 +59,7 @@ function upgradeSave() {
 function newSave(starter) {
   save = { heroes: { [starter]: newRecord(1) }, party: [starter], items: [], cleared: [], offer: null, nextId: 1 };
   upgradeSave();
-  detail = starter;
+  detail = starter; away.bank = 0; // 새로 시작한 이야기에 지난 보상이 섞이지 않게
   persist();
 }
 
@@ -128,6 +128,7 @@ const gleamOf = id => Math.max(0, ...Object.values(save?.heroes[id]?.gear || {})
 const ownerOf = itemId => Object.keys(save.heroes).find(id => Object.values(save.heroes[id].gear).includes(itemId));
 
 function addItem(it) {
+  tallyItem(it);
   save.items.push(it);
   // 가방이 넘치면 안 쓰는 것 중 가장 약한 것을 분해한다. 강화한 것, 희귀 이상은 나중에, 잠근 것은 건드리지 않는다
   while (bagCount() > BAG_LIMIT) {
