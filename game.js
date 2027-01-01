@@ -965,7 +965,7 @@ function choose(n) {
 }
 const CARD_H = 266, CARD_GAP = 14;
 const cardX = n => stacked() ? VW / 2 - 110 : VW / 2 - 345 + n * 235;
-const cardY = (n = 0) => stacked() ? Math.max(90, (VH - 900) / 2) + n * (CARD_H + CARD_GAP) : VH / 2 - 130;
+const cardY = (n = 0) => stacked() ? Math.max(104, (VH - 900) / 2) + n * (CARD_H + CARD_GAP) : VH / 2 - 130;
 const cardEnd = () => cardY(2) + CARD_H;
 const cardAt = (x, y) => [0, 1, 2].find(i => x >= cardX(i) && x <= cardX(i) + 220 && y >= cardY(i) && y <= cardY(i) + CARD_H);
 // 터치에서는 잘못 누르기 쉬우므로 한 번 누르면 들리고, 같은 것을 다시 누르면 고른다. box: 고른 자리를 적어 둘 곳
@@ -1303,7 +1303,7 @@ function drawHud() {
   drawBoonList();
   const chief = S.boss?.hp > 0 ? S.boss : S.mid?.hp > 0 ? S.mid : null;
   if (chief) {
-    const w = Math.min(460, VW - 120), x = VW / 2 - w / 2, y = narrow() ? 300 : touchOn ? 152 : 128;
+    const w = Math.min(460, VW - 120), x = VW / 2 - w / 2, y = narrow() ? Math.max(300, py + ph + 15 + 174 * MAP_H / MAP_W + 42) : touchOn ? 152 : 128; // 좁은 화면에서는 작은 지도 아래
     slab(x - 14, y - 12, w + 28, 30, { gems: true });
     chief.ghost = Math.max(chief.hp, (chief.ghost ?? chief.max) - Math.max(1, (chief.ghost ?? chief.max) - chief.hp) * .035); // 깎인 만큼 하얗게 남았다 줄어든다
     gauge(x, y - 2, w, 11, chief.ghost / chief.max, ['#fff6e0', '#ffe0b0', '#c89a60']);

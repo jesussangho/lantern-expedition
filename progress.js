@@ -344,6 +344,7 @@ function stepHero(d) {
   renderKit();
   campEl.querySelector('.member.sel')?.scrollIntoView({ block: 'nearest' });
 }
+const listSide = () => innerWidth <= 860 ? '위' : '왼쪽'; // 좁은 화면에서는 목록이 위에 온다
 // ── 대장간: 왼쪽에서 장비를 고르고, 오른쪽에서 오를 수치를 보며 강화한다 ──
 const baseScore = it => itemScore({ ...it, plus: 0 }); // 강화해도 목록 순서가 바뀌지 않게 강화 전 값으로 줄 세운다
 function forgeGroups() {
@@ -417,7 +418,7 @@ function strike(it) {
   for (const at of [0, 330, 660]) setTimeout(() => sfx('forge'), at);
   setTimeout(show, 1050);
 }
-const lostText = name => `<div class="lost"><small>강화 실패</small><h3>${name}</h3><p>장비가 산산이 부서졌습니다.<br>왼쪽에서 다른 장비를 고르세요.</p></div>`;
+const lostText = name => `<div class="lost"><small>강화 실패</small><h3>${name}</h3><p>장비가 산산이 부서졌습니다.<br>${listSide()}에서 다른 장비를 고르세요.</p></div>`;
 function renderForge() {
   if (forgeMode === 'craft') return renderCraft();
   if (forgeMode === 'salvage') return renderSalvage();

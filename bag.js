@@ -75,7 +75,7 @@ function pickList(verb, worth) { // 판매와 분해가 함께 쓰는 고르기 
 }
 function sellPane() {
   const items = sellable().filter(i => picked.has(i.id)), gold = items.reduce((sum, i) => sum + sellPrice(i), 0), rare = items.filter(precious);
-  return `<h2>고른 장비 ${items.length}개</h2><div class="scroll" data-scroll="picked">${items.length ? `<dl>${items.map(i => `<dt style="color:${RARITY[i.rarity].color}">${itemName(i)}</dt><dd>${sellPrice(i).toLocaleString()}</dd>`).join('')}</dl>` : '<p>왼쪽에서 장비를 누르면 여기에 모입니다.</p>'}</div>
+  return `<h2>고른 장비 ${items.length}개</h2><div class="scroll" data-scroll="picked">${items.length ? `<dl>${items.map(i => `<dt style="color:${RARITY[i.rarity].color}">${itemName(i)}</dt><dd>${sellPrice(i).toLocaleString()}</dd>`).join('')}</dl>` : `<p>${listSide()}에서 장비를 누르면 여기에 모입니다.</p>`}</div>
     <div class="pay">${lastSale ? `<span class="note2">${lastSale.items.length}개를 팔아 ${lastSale.gold.toLocaleString()} 골드를 얻었습니다</span><button class="undo" data-act="undo">방금 판 것 되돌리기</button>` : ''}
       ${rare.length ? `<span class="down">희귀 이상이나 강화한 장비가 ${rare.length}개 들어 있습니다</span>` : ''}<span>받을 골드 <b>${gold.toLocaleString()}</b></span>
       <button data-act="sell" class="${sellSure ? 'danger' : ''}" ${items.length ? '' : 'disabled'}>${sellSure ? '정말 팔기' : '팔기'}</button></div>`;

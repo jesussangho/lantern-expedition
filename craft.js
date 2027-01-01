@@ -73,7 +73,7 @@ function undoSalvage() {
 }
 function salvagePane() {
   const items = sellable().filter(i => picked.has(i.id)), parts = items.reduce((sum, i) => sum + salvageOf(i), 0), rare = items.filter(precious);
-  return `<h2>고른 장비 ${items.length}개</h2><div class="scroll" data-scroll="picked">${items.length ? `<dl>${items.map(i => `<dt style="color:${RARITY[i.rarity].color}">${itemName(i)}</dt><dd>${salvageOf(i)}</dd>`).join('')}</dl>` : '<p>왼쪽에서 장비를 누르면 여기에 모입니다.</p>'}</div>
+  return `<h2>고른 장비 ${items.length}개</h2><div class="scroll" data-scroll="picked">${items.length ? `<dl>${items.map(i => `<dt style="color:${RARITY[i.rarity].color}">${itemName(i)}</dt><dd>${salvageOf(i)}</dd>`).join('')}</dl>` : `<p>${listSide()}에서 장비를 누르면 여기에 모입니다.</p>`}</div>
     <div class="pay">${lastSalvage ? `<span class="note2">${lastSalvage.items.length}개를 분해해 장비 조각 ${lastSalvage.parts}개를 얻었습니다</span><button class="undo" data-act="unsalvage" ${save.mats.parts < lastSalvage.parts ? 'disabled' : ''}>방금 분해한 것 되돌리기</button>` : ''}
       ${rare.length ? `<span class="down">희귀 이상이나 강화한 장비가 ${rare.length}개 들어 있습니다</span>` : ''}<span>받을 장비 조각 <b>${parts}</b> · 지금 ${save.mats.parts}개</span>
       <button data-act="salvage" class="${sellSure ? 'danger' : ''}" ${items.length ? '' : 'disabled'}>${sellSure ? '정말 분해하기' : '분해하기'}</button></div>`;
@@ -118,7 +118,7 @@ const matFrom = m => !m.kind ? '장비를 분해하면 나온다' : m.kind === '
 const freeChoice = () => craft.rarity >= 2; // 희귀부터는 능력치를 직접 고른다
 function craftNeeds() {
   const r = RECIPES[craft.rarity], needs = matCosts().map(([k, n]) => [`${matIcon(k)}${MATS[k].name}`, save.mats[k], n, MATS[k].color, matFrom(MATS[k])]);
-  if (r.gear) needs.push([`${RARITY[craft.rarity - 1].name} 장비`, fodderUsed().length, r.gear, RARITY[craft.rarity - 1].color, '왼쪽에서 고른다']);
+  if (r.gear) needs.push([`${RARITY[craft.rarity - 1].name} 장비`, fodderUsed().length, r.gear, RARITY[craft.rarity - 1].color, `${listSide()}에서 고른다`]);
   needs.push(['골드', save.gold, r.gold, '#ffd56a', '']);
   return needs;
 }
@@ -191,8 +191,8 @@ function craftPane() {
   const { main } = settleCraft(), r = RECIPES[craft.rarity], odds = craftOdds(craft.rarity), bonus = odds - CRAFT_ODDS[craft.rarity], level = craftLevel(fodderUsed()), color = RARITY[craft.rarity].color, plus = inheritPlus(fodderUsed());
   const used = fodderUsed();
   const gift = craft.rarity === LEGEND ? `<h2>전설 효과 <small>이 가운데 하나가 붙습니다</small></h2>${uniquePool(craft.slot).map(i => `<em class="uniq">✦ ${UNIQUES[i][1]} — ${effectText(UNIQUES[i][2])}</em>`).join('')}`
-    : relic ? `<h2>유일 효과</h2><em class="uniq relic">❖ ${effectText(relic.fx)}</em><h2>전설 효과 <small>신화에서 이어받습니다</small></h2>${used.map(uniqueLine).join('') || '<p class="note">왼쪽에서 재료로 쓸 신화 장비를 고르면 보입니다.</p>'}`
-    : merging() ? `<h2>전설 효과 <small>둘 다 이어받습니다</small></h2>${used.map(uniqueLine).join('') || '<p class="note">왼쪽에서 전설 장비 둘을 고르면 보입니다. 이름은 먼저 고른 쪽을 따릅니다.</p>'}` : '';
+    : relic ? `<h2>유일 효과</h2><em class="uniq relic">❖ ${effectText(relic.fx)}</em><h2>전설 효과 <small>신화에서 이어받습니다</small></h2>${used.map(uniqueLine).join('') || `<p class="note">${listSide()}에서 재료로 쓸 신화 장비를 고르면 보입니다.</p>`}`
+    : merging() ? `<h2>전설 효과 <small>둘 다 이어받습니다</small></h2>${used.map(uniqueLine).join('') || `<p class="note">${listSide()}에서 전설 장비 둘을 고르면 보입니다. 이름은 먼저 고른 쪽을 따릅니다.</p>`}` : '';
   const needs = craftNeeds(), ready = needs.every(([, have, need]) => have >= need), room = craftRoom(), weak = weakened();
   const mains = craft.slot === 'charm' && !freeChoice() ? CHARM_MAINS : [main], shown = { plus };
   const line = stats => Object.entries(stats).map(([k, v]) => `<dt>${STAT_NAME[k]}</dt><dd><b class="up">+${pct(v * plusScale(shown))}</b></dd>`).join('');
