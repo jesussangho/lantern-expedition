@@ -117,7 +117,7 @@ function matCosts() {
 const matFrom = m => !m.kind ? '장비를 분해하면 나온다' : m.kind === 'dew' ? (nightOpen() ? '끝없는 밤을 넘기면 얻는다' : '아직 알 수 없는 곳') : unlocked(m.region) ? `${REGIONS[m.region].name}${m.kind === 'trophy' ? '의 주인' : ''}` : '아직 가지 못한 지역';
 const freeChoice = () => craft.rarity >= 2; // 희귀부터는 능력치를 직접 고른다
 function craftNeeds() {
-  const r = RECIPES[craft.rarity], needs = matCosts().map(([k, n]) => [MATS[k].name, save.mats[k], n, MATS[k].color, matFrom(MATS[k])]);
+  const r = RECIPES[craft.rarity], needs = matCosts().map(([k, n]) => [`${matIcon(k)}${MATS[k].name}`, save.mats[k], n, MATS[k].color, matFrom(MATS[k])]);
   if (r.gear) needs.push([`${RARITY[craft.rarity - 1].name} 장비`, fodderUsed().length, r.gear, RARITY[craft.rarity - 1].color, '왼쪽에서 고른다']);
   needs.push(['골드', save.gold, r.gold, '#ffd56a', '']);
   return needs;
@@ -168,10 +168,10 @@ function craftForm() {
     ${relic ? relicCards(relic) : `<h2>부위</h2>${choice('cslot', Object.keys(SLOTS), craft.slot, k => SLOTS[k])}`}
     ${freeChoice() && craft.slot === 'charm' ? `<h2>주 능력치</h2>${choice('cmain', CHARM_MAINS, main, k => STAT_NAME[k])}` : ''}
     ${freeChoice() ? `<h2>보조 능력치</h2>${choice('cextra', Object.keys(STAT_NAME).filter(k => k !== main), craft.extra, k => STAT_NAME[k])}` : ''}
-    ${r.mat && mats.length > 1 ? `<h2>${craft.rarity === LEGEND ? '수호자 전리품' : '지역 재료'} <small>둘 중 하나만 씁니다</small></h2>${choice('cmat', mats, craft.mat, k => `<span style="color:${MATS[k].color}">${MATS[k].name}</span> ${save.mats[k]}개`)}` : ''}
+    ${r.mat && mats.length > 1 ? `<h2>${craft.rarity === LEGEND ? '수호자 전리품' : '지역 재료'} <small>둘 중 하나만 씁니다</small></h2>${choice('cmat', mats, craft.mat, k => `${matIcon(k)}<span style="color:${MATS[k].color}">${MATS[k].name}</span> ${save.mats[k]}개`)}` : ''}
     ${r.gear ? `<div class="bar"><b>재료로 쓸 ${RARITY[craft.rarity - 1].name} 장비 ${craft.use.size} / ${r.gear}</b><span>${relic ? '같은 부위의 신화 하나 · 효과 둘이 이어집니다' : merging() ? '전설 효과가 서로 다른 둘' : '부위는 상관없습니다'}</span>${list.length >= r.gear ? '<button data-act="cauto">약한 것부터 고르기</button>' : ''}</div>
       ${list.length ? `<div class="bag">${list.map(i => { const on = craft.use.has(i.id); return `<button class="item${on ? ' on' : ''}${shine(i.plus)}" data-act="cuse" data-id="${i.id}" aria-pressed="${on}" ${!on && (full || clashes(i, used)) ? 'disabled' : ''} style="border-left-color:${RARITY[i.rarity].color}">
-        <b style="color:${RARITY[i.rarity].color}">${on ? '✓ ' : ''}${itemName(i)}</b><span>${SLOTS[i.slot]} · ${itemText(i)}</span>${uniqueLine(i)}</button>`; }).join('')}</div>` : `<p>가방에 ${RARITY[craft.rarity - 1].name} ${craft.rarity >= MYTH ? SLOTS[craft.slot] : '장비'}${craft.rarity >= MYTH && craft.slot !== 'weapon' ? '이' : '가'} 없습니다. 착용 중이거나 잠근 장비는 나오지 않습니다.</p>`}` : ''}</div>`;
+        ${gearIcon(i)}<b style="color:${RARITY[i.rarity].color}">${on ? '✓ ' : ''}${itemName(i)}</b><span>${SLOTS[i.slot]} · ${itemText(i)}</span>${uniqueLine(i)}</button>`; }).join('')}</div>` : `<p>가방에 ${RARITY[craft.rarity - 1].name} ${craft.rarity >= MYTH ? SLOTS[craft.slot] : '장비'}${craft.rarity >= MYTH && craft.slot !== 'weapon' ? '이' : '가'} 없습니다. 착용 중이거나 잠근 장비는 나오지 않습니다.</p>`}` : ''}</div>`;
 }
 function relicCards(now) { // 아직 못 찾은 제작법은 이름을 숨기고 실마리만 보여 준다
   return `<h2>유일 장비 <small>종류마다 하나만 만들 수 있습니다</small></h2><div class="bag">${RELICS.map(r => { const known = relicKnown(r), fresh = known && save.recipes[r.id] !== 'seen';
@@ -180,7 +180,7 @@ function relicCards(now) { // 아직 못 찾은 제작법은 이름을 숨기고
 const relicHint = r => r.open() ? `${r.how} (${Math.min(r.need, r.count())} / ${r.need})` : '아직 알 수 없는 이야기';
 function craftPane() {
   const it = craft.done;
-  if (it) return `<div class="lost made"><small>완성</small><h3 style="color:${RARITY[it.rarity].color}">${itemName(it)}</h3><p>${SLOTS[it.slot]} · Lv.${it.level}<br>${itemText(it)}</p>${uniqueLine(it)}</div>
+  if (it) return `<div class="lost made">${gearIcon(it)}<small>완성</small><h3 style="color:${RARITY[it.rarity].color}">${itemName(it)}</h3><p>${SLOTS[it.slot]} · Lv.${it.level}<br>${itemText(it)}</p>${uniqueLine(it)}</div>
     <div class="pay"><button data-act="wearit">누구에게 끼울지 고르기</button><button class="undo" data-act="again">계속 만들기</button></div>`;
   if (craft.fail) return `<div class="lost made"><small class="down">제작 실패</small><h3>모양이 잡히기 전에 식어 버렸다</h3><p>재료로 고른 장비는 무사합니다.<br>잃은 것: ${craft.fail.lost.join(' · ')}</p><p class="up">다음 성공 확률 ${Math.round(craftOdds(craft.fail.rarity) * 100)}%</p></div>
     <div class="pay"><button data-act="again">다시 준비하기</button></div>`;
@@ -197,7 +197,7 @@ function craftPane() {
   const mains = craft.slot === 'charm' && !freeChoice() ? CHARM_MAINS : [main], shown = { plus };
   const line = stats => Object.entries(stats).map(([k, v]) => `<dt>${STAT_NAME[k]}</dt><dd><b class="up">+${pct(v * plusScale(shown))}</b></dd>`).join('');
   const made = mains.map(m => itemStats(level, craft.rarity, m, freeChoice() ? craft.extra : extraOf(m)));
-  return `<div class="name"><small>${RARITY[craft.rarity].name} ${SLOTS[craft.slot]} · Lv.${level}</small><h3 style="color:${color}">${craft.rarity === LEGEND || (merging() && !used[0]) ? `${RARITY[craft.rarity].name} ${SLOTS[craft.slot]}` : gearName({ rarity: craft.rarity, slot: craft.slot, effects: used.map(i => i.unique), relic: relic?.id })}${plus ? ` +${plus}` : ''}</h3></div>
+  return `<div class="name">${gearIcon({ slot: craft.slot, rarity: craft.rarity, relic: relic?.id }, null)}<small>${RARITY[craft.rarity].name} ${SLOTS[craft.slot]} · Lv.${level}</small><h3 style="color:${color}">${craft.rarity === LEGEND || (merging() && !used[0]) ? `${RARITY[craft.rarity].name} ${SLOTS[craft.slot]}` : gearName({ rarity: craft.rarity, slot: craft.slot, effects: used.map(i => i.unique), relic: relic?.id })}${plus ? ` +${plus}` : ''}</h3></div>
     <div class="scroll" data-scroll="craft-made"><h2>${made.length > 1 ? '능력치 <small>셋 중 하나가 나옵니다</small>' : '능력치'}</h2>${made.map(s => `<dl>${line(s)}</dl>`).join('')}
       ${gift}${plus ? `<p class="note">재료의 강화를 이어받아 +${plus}로 시작합니다.</p>` : ''}
       <h2>재료</h2><dl class="needs">${needs.map(([name, have, need, c, from]) => `<dt><span style="color:${c}">${name}</span>${have < need && from ? `<small>${from}</small>` : ''}</dt><dd class="${have < need ? 'down' : ''}">${have.toLocaleString()} / ${need.toLocaleString()}</dd>`).join('')}</dl></div>
@@ -241,5 +241,5 @@ function renderSalvage() {
   redraw(`${forgeHead('')}<div class="cols smithy"><section class="hero">${pickList('분해할', i => `장비 조각 ${salvageOf(i)}`)}</section><section class="anvil">${salvagePane()}</section></div>`);
 }
 // 재료 탭에 보이는 목록
-const matCards = () => Object.entries(MATS).map(([k, m]) => `<div class="item tool" style="border-left-color:${m.color}"><b style="color:${m.color}">${m.name}<small class="many">${save.mats[k]}개</small></b>
+const matCards = () => Object.entries(MATS).map(([k, m]) => `<div class="item tool" style="border-left-color:${m.color}">${matIcon(k)}<b style="color:${m.color}">${m.name}<small class="many">${save.mats[k]}개</small></b>
   <span>${m.kind === 'dew' ? '신화 장비를 만드는 재료' : m.slot ? `${m.kind === 'trophy' ? '전설 ' : ''}${SLOTS[m.slot]}${objectOf(SLOTS[m.slot])} 만드는 ${m.kind === 'trophy' ? '수호자 전리품' : '지역 재료'}` : '모든 장비를 만들 때 쓴다'}</span><span>${m.kind === 'dew' ? (nightOpen() ? '끝없는 밤을 넘기면 얻는다' : '아직 알 수 없는 곳에서 나온다') : m.slot ? (unlocked(m.region) ? `${REGIONS[m.region].name}${m.kind === 'trophy' ? '의 주인이 떨어뜨린다' : '에서 나온다'}` : '아직 가지 못한 지역에서 나온다') : '대장간에서 장비를 분해하면 나온다'}</span></div>`).join('');

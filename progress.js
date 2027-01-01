@@ -186,6 +186,11 @@ const shine = plus => gleamAt(plus) ? ` shine g${Math.min(9, plus)}` : '';
 const portrait = id => `<canvas class="face${shine(gleamOf(id))}" width="${FW * 2}" height="${FH * 2}" data-face="${id}"></canvas>`;
 const pct = v => `${Math.round(v * 1000) / 10}%`;
 const itemText = it => Object.entries(it.stats).map(([k, v]) => `${STAT_NAME[k]} +${pct(v * plusScale(it))}`).join(', ');
+// 아이콘. 장비 시트의 칸은 HEROES 순서, 재료 시트의 칸은 MATS 다음 TOOLS 순서다
+const ICON_COLS = { weapon: 5, armor: 5, charm: 5, mats: 4 }, NO_OWNER = { weapon: 0, armor: 2, charm: 3 }; // 아무도 끼지 않았으면 이 직업의 그림
+const icon = (sheet, n, color) => { const cols = ICON_COLS[sheet], x = n % cols, y = n / cols | 0; return `<x-icon aria-hidden="true" style="--r:${color};background-image:url(assets/icons/${sheet}.webp);background-size:${cols * 100}% 400%;background-position:${x / (cols - 1) * 100}% ${y / 3 * 100}%"></x-icon>`; };
+const gearIcon = (it, who = ownerOf(it.id)) => icon(it.slot, HEROES[who] && !it.relic ? +who : NO_OWNER[it.slot], RARITY[it.rarity].color);
+const matIcon = k => icon('mats', [...Object.keys(MATS), ...Object.keys(TOOLS)].indexOf(k), (MATS[k] || TOOLS[k]).color);
 const uniqueLine = it => uniquesOf(it).map(u => `<em class="uniq">✦ ${effectText(u[2])}</em>`).join('') + (relicOf(it) ? `<em class="uniq relic">❖ ${effectText(relicOf(it).fx)}</em>` : '');
 // 이름은 저장하지 않고 그때그때 짓는다: 앞말 + 낀 사람의 직업에 맞는 이름. 아무도 끼지 않았으면 부위 이름이 온다
 const gearName = (it, who) => it.relic ? relicOf(it).name
@@ -267,12 +272,12 @@ function gearTab(rec) {
   const slots = Object.entries(SLOTS).map(([slot, label]) => {
     const it = wornBy(rec, slot);
     return `<button class="slot${slot === slotOpen ? ' on' : ''}${shine(it?.plus)}" data-act="slot" data-id="${slot}"><small>${label}${hasBetter(rec, slot) ? '<i class="up">▲ 더 좋은 장비 있음</i>' : ''}</small>
-      ${it ? `<b style="color:${RARITY[it.rarity].color}">${itemName(it)}</b><span>${itemText(it)}</span>${uniqueLine(it)}` : '<b class="none">비어 있음</b>'}</button>`;
+      ${it ? `${gearIcon(it)}<b style="color:${RARITY[it.rarity].color}">${itemName(it)}</b><span>${itemText(it)}</span>${uniqueLine(it)}` : '<b class="none">비어 있음</b>'}</button>`;
   }).join('');
   const now = wornBy(rec, slotOpen);
   const card = it => { const owner = ownerOf(it.id);
     return `<button class="item${shine(it.plus)}" data-act="equip" data-id="${it.id}" style="border-left-color:${RARITY[it.rarity].color}">
-      <b style="color:${RARITY[it.rarity].color}">${itemName(it, detail)}${owner !== undefined ? `<small>${HEROES[owner].name} 착용 중</small>` : ''}</b>
+      ${gearIcon(it, detail)}<b style="color:${RARITY[it.rarity].color}">${itemName(it, detail)}${owner !== undefined ? `<small>${HEROES[owner].name} 착용 중</small>` : ''}</b>
       <span>${itemText(it)}</span>${uniqueLine(it)}<span class="diff">${diffText(it, now)}</span></button>`; };
   const spare = spareItems(slotOpen);
   const others = save.items.filter(i => i.slot === slotOpen && i !== now && ownerOf(i.id) !== undefined).sort((a, b) => itemScore(b) - itemScore(a));
@@ -359,12 +364,12 @@ function forgeDetail(it) {
     hero = `<h2>${HEROES[owner].name}의 능력치</h2><dl>${row('체력', now.max, then.max)}${row('공격력', now.atk.toFixed(1), then.atk.toFixed(1))}</dl>`;
   }
   const base = oddsAt(plus), risky = base < 1, luck = risky && usingTool('luck'), ward = risky && usingTool('ward'), odds = luck ? Math.min(1, base + LUCK_BONUS) : base, armed = forgeArmed === it.id, glowNext = plus < 9 && gleamAt(plus + 1);
-  return `<div class="name${shine(plus)}"><small>${RARITY[it.rarity].name} ${SLOTS[it.slot]} · ${owner !== undefined ? `${HEROES[owner].name} 착용 중` : '가방에 있음'}</small>
+  return `<div class="name${shine(plus)}">${gearIcon(it)}<small>${RARITY[it.rarity].name} ${SLOTS[it.slot]} · ${owner !== undefined ? `${HEROES[owner].name} 착용 중` : '가방에 있음'}</small>
       <h3 style="color:${RARITY[it.rarity].color}">${itemName(it)}</h3>${pips(it)}<small>강화 +${plus}${gleamAt(plus) ? ` · ${gleamAt(plus)[1]}이 난다` : ''}</small></div>
     <div class="scroll" data-scroll="forge-${it.id}"><h2>장비 능력치</h2><dl>${Object.entries(it.stats).map(([k, v]) => row(STAT_NAME[k], `+${pct(v * plusScale(it))}`, `+${pct(v * plusScale(next))}`)).join('')}</dl>
       ${uniquesOf(it).length ? `${uniqueLine(it)}<p class="note">효과는 강화해도 그대로입니다.</p>` : ''}${hero}</div>
     ${oddsTable(plus)}
-    ${risky ? `<div class="tools">${Object.entries(TOOLS).map(([k, t]) => `<button data-act="tool" data-id="${k}" title="${t.desc} ${t.cost}" class="${usingTool(k) ? 'on' : ''}" style="--c:${t.color}" ${save.tools[k] ? '' : 'disabled'}><b>${t.name}</b> ${save.tools[k]}개<small>${{ luck: '성공 확률 +10%p', ward: it.relic ? '하락 1회 방지' : '파괴 1회 방지' }[k]} · ${usingTool(k) ? '사용함' : '사용 안 함'}</small></button>`).join('')}</div>` : ''}
+    ${risky ? `<div class="tools">${Object.entries(TOOLS).map(([k, t]) => `<button data-act="tool" data-id="${k}" title="${t.desc} ${t.cost}" class="${usingTool(k) ? 'on' : ''}" style="--c:${t.color}" ${save.tools[k] ? '' : 'disabled'}>${matIcon(k)}<b>${t.name}</b> ${save.tools[k]}개<small>${{ luck: '성공 확률 +10%p', ward: it.relic ? '하락 1회 방지' : '파괴 1회 방지' }[k]} · ${usingTool(k) ? '사용함' : '사용 안 함'}</small></button>`).join('')}</div>` : ''}
     <div class="pay">${forgeNote ? `<span class="note2">${forgeNote}</span>` : ''}<span class="odds">+${plus + 1} 성공 확률 <b class="${risky ? 'down' : 'up'}">${Math.round(odds * 100)}%</b>${luck ? ` <i class="up">(행운석 +${Math.round((odds - base) * 100)}%p)</i>` : ''}</span>
       <span class="${risky && !ward ? 'down' : ''}">${ward ? `실패해도 수호석이 ${it.relic ? '강화 수치를' : '장비를'} 지킵니다` : risky && it.relic ? '부서지지 않습니다 · 실패하면 강화 수치가 1 내려갑니다' : risky ? '실패하면 장비가 부서져 사라집니다' : '안전 강화 · 실패하지 않습니다'}</span>${glowNext ? `<span class="shine g${plus + 1}">성공하면 <em>${glowNext[1]}</em>이 납니다</span>` : ''}
       <span>비용 <b>${cost.toLocaleString()} 골드</b> · <i class="${short > 0 ? 'down' : ''}">${short > 0 ? `${short.toLocaleString()} 골드가 모자랍니다` : `${(-short).toLocaleString()} 골드가 남습니다`}</i></span>
@@ -421,7 +426,7 @@ function renderForge() {
   forgeItem = it?.id ?? null;
   const list = groups.map(([key, group]) => `<h2>${forgeTab === 'bag' ? SLOTS[key] : `${HEROES[key].name} <em>Lv.${save.heroes[key].lv}</em>`}</h2><div class="bag">${group.map(i =>
     `<button class="item${i === it ? ' on' : ''}${shine(i.plus)}" data-act="pick" data-id="${i.id}" style="border-left-color:${RARITY[i.rarity].color}">
-      <b style="color:${RARITY[i.rarity].color}">${itemName(i)}<small class="${save.gold < forgeCost(i) ? 'down' : ''}">${forgeCost(i).toLocaleString()} 골드</small></b>
+      ${gearIcon(i)}<b style="color:${RARITY[i.rarity].color}">${itemName(i)}<small class="${save.gold < forgeCost(i) ? 'down' : ''}">${forgeCost(i).toLocaleString()} 골드</small></b>
       <span>${forgeTab === 'bag' ? '' : `${SLOTS[i.slot]} · `}${itemText(i)}</span>${pips(i)}</button>`).join('')}</div>`).join('');
   const empty = { party: '출전 중인 동료가 낀 장비가 없습니다.', bench: '대기 중인 동료가 낀 장비가 없습니다.', bag: '가방에 남는 장비가 없습니다.' }[forgeTab];
   redraw(`${forgeHead('<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> 탭')}

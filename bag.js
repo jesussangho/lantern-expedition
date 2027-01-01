@@ -70,7 +70,7 @@ function pickList(verb, worth) { // 판매와 분해가 함께 쓰는 고르기 
   const items = sellable(), locked = save.items.filter(i => i.lock && ownerOf(i.id) === undefined).length;
   return `<div class="bar"><b>${verb} 장비를 고르세요</b><button data-act="sellall" data-id="0">일반 모두</button><button data-act="sellall" data-id="1">고급까지 모두</button></div>
     <div class="scroll" data-scroll="pick-list">${items.length ? `<div class="bag">${items.map(i => `<button class="item${picked.has(i.id) ? ' on' : ''}${shine(i.plus)}" data-act="mark" data-id="${i.id}" aria-pressed="${picked.has(i.id)}" style="border-left-color:${RARITY[i.rarity].color}">
-      <b style="color:${RARITY[i.rarity].color}">${picked.has(i.id) ? '✓ ' : ''}${itemName(i)}<small>${worth(i)}</small></b><span>${SLOTS[i.slot]} · ${itemText(i)}</span>${uniqueLine(i)}</button>`).join('')}</div>` : '<p>${verb} 수 있는 장비가 없습니다.</p>'}
+      ${gearIcon(i)}<b style="color:${RARITY[i.rarity].color}">${picked.has(i.id) ? '✓ ' : ''}${itemName(i)}<small>${worth(i)}</small></b><span>${SLOTS[i.slot]} · ${itemText(i)}</span>${uniqueLine(i)}</button>`).join('')}</div>` : '<p>${verb} 수 있는 장비가 없습니다.</p>'}
       <p>유일 장비, 동료가 낀 장비와 잠근 장비${locked ? `(${locked}개)` : ''}는 나오지 않습니다.</p></div>`;
 }
 function sellPane() {
@@ -82,7 +82,7 @@ function sellPane() {
 }
 
 function bagTools() {
-  return `<h2>제작 재료</h2><div class="bag">${matCards()}</div><h2>강화 재료</h2><div class="bag">${Object.entries(TOOLS).map(([k, t]) => `<div class="item tool" style="border-left-color:${t.color}"><b style="color:${t.color}">${t.name}<small class="many">${save.tools[k]}개</small></b><span>${t.desc}</span><span>${t.cost}</span></div>`).join('')}</div>
+  return `<h2>제작 재료</h2><div class="bag">${matCards()}</div><h2>강화 재료</h2><div class="bag">${Object.entries(TOOLS).map(([k, t]) => `<div class="item tool" style="border-left-color:${t.color}">${matIcon(k)}<b style="color:${t.color}">${t.name}<small class="many">${save.tools[k]}개</small></b><span>${t.desc}</span><span>${t.cost}</span></div>`).join('')}</div>
     <p>강화 재료는 대장간에서 6강 이상에 도전할 때 켜서 씁니다.</p>`;
 }
 function bagDetail(it) {
@@ -92,7 +92,7 @@ function bagDetail(it) {
     return `<div class="wear"><div><b>${HEROES[id].name} <em>Lv.${save.heroes[id].lv}</em></b>${mine || it.relic ? '' : `<span class="as" style="color:${RARITY[it.rarity].color}">끼면 「${itemName(it, id)}」</span>`}<span>${now ? `지금 ${itemName(now)}` : '비어 있음'}</span>${mine ? '' : `<span class="diff">${diffText(it, now)}</span>`}</div>
       <button data-act="give" data-id="${id}" ${mine ? 'disabled' : ''}>${mine ? '착용 중' : owner !== undefined && now ? '맞바꾸기' : '끼우기'}</button></div>`;
   }).join('');
-  return `<div class="name${shine(it.plus)}"><small>${RARITY[it.rarity].name} ${SLOTS[it.slot]} · ${owner !== undefined ? `${HEROES[owner].name} 착용 중` : '가방에 있음'}</small>
+  return `<div class="name${shine(it.plus)}">${gearIcon(it)}<small>${RARITY[it.rarity].name} ${SLOTS[it.slot]} · ${owner !== undefined ? `${HEROES[owner].name} 착용 중` : '가방에 있음'}</small>
       <h3 style="color:${RARITY[it.rarity].color}">${itemName(it)}</h3><small>${itemText(it)}</small>${uniqueLine(it)}</div>
     <div class="tools"><button data-act="lock" data-id="${it.id}" class="${it.lock ? 'on' : ''}" style="--c:#ffd56a"><b>${it.lock ? '잠김' : '잠그기'}</b><small>${it.lock ? '누르면 풉니다' : '팔거나 분해하지 않게 지킵니다'}</small></button>
       <button data-act="tosell" data-id="${it.id}" style="--c:#ffd56a" ${it.lock || it.relic || owner !== undefined ? 'disabled' : ''}><b>판매하러 가기</b><small>${it.relic ? '하나뿐이라 팔 수 없습니다' : owner !== undefined ? '착용 중이라 팔 수 없습니다' : it.lock ? '잠겨 있습니다' : `${sellPrice(it).toLocaleString()} 골드`}</small></button></div>
@@ -102,7 +102,7 @@ function renderBag() {
   const list = !SLOTS[bagTab] ? [] : save.items.filter(i => i.slot === bagTab).sort((a, b) => itemScore(b) - itemScore(a));
   const it = list.find(i => i.id === bagItem) || list[0];
   const cards = list.map(i => `<button class="item${i === it ? ' on' : ''}${shine(i.plus)}" data-act="look" data-id="${i.id}" style="border-left-color:${RARITY[i.rarity].color}">
-    <b style="color:${RARITY[i.rarity].color}">${itemName(i)}${i.lock ? '<small class="locked">잠김</small>' : ''}${ownerOf(i.id) !== undefined ? `<small>${HEROES[ownerOf(i.id)].name} 착용 중</small>` : ''}</b><span>${itemText(i)}</span>${uniqueLine(i)}</button>`).join('');
+    ${gearIcon(i)}<b style="color:${RARITY[i.rarity].color}">${itemName(i)}${i.lock ? '<small class="locked">잠김</small>' : ''}${ownerOf(i.id) !== undefined ? `<small>${HEROES[ownerOf(i.id)].name} 착용 중</small>` : ''}</b><span>${itemText(i)}</span>${uniqueLine(i)}</button>`).join('');
   const count = bagCount();
   redraw(`<header><h1>인벤토리</h1><span class="gold">보유 <b>${save.gold.toLocaleString()}</b> 골드</span><span><kbd>1</kbd>~<kbd>5</kbd> 탭</span>${closeButton}</header>
     <div class="cols smithy"><section class="hero"><nav class="five">${Object.entries(BAG_TABS).map(([k, label]) => `<button data-act="btab" data-id="${k}" class="${bagTab === k ? 'on' : ''}">${label}</button>`).join('')}</nav>

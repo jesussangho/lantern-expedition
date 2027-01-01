@@ -5,6 +5,8 @@ const FW = 150, FH = 96, FOOT = 92, SS = 3;   // 캐릭터 칸(원본 픽셀), �
 const FXW = 256, FXH = 208;
 // 동작 시트가 따로 있는 직업(캐릭터 행 번호). assets/anim/hero<행>.webp 는 build_anim.js 가 만든다
 const ANIMATED = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+// 장비와 재료 아이콘 시트. build_icons.js 가 만든다. 미리 받아 두어 창을 열 때 바로 보인다
+const ICONS = ['weapon', 'armor', 'charm', 'mats'];
 // 어긋난 장은 걷는 순서에서 뺀다. '행/줄': 쓸 장의 순서
 // 성직자 뒷모습 첫 장과 흑마법사 뒷모습 2번째 장은 지팡이가 반대 손에 있다
 // 팔라딘은 칼이 사라지는 장, 정령사는 두 불꽃이 뒤바뀐 장을 빼고, 권법가는 주먹을 든 장만 쓴다
@@ -52,13 +54,14 @@ const img = {};
 let picsDone = 0;
 const loadPic = (key, src, tries = 6) => new Promise((ok, fail) => { // 연결이 끊기면 잠시 뒤 다시 받는다
   const i = new Image();
-  i.onload = () => { loadNote(++picsDone / (27 + ANIMATED.size)); const path = key.split('.'); if (path[1]) (img[path[0]] ??= {})[path[1]] = i; else img[key] = i; ok(); };
+  i.onload = () => { loadNote(++picsDone / (27 + ANIMATED.size + ICONS.length)); const path = key.split('.'); if (path[1]) (img[path[0]] ??= {})[path[1]] = i; else img[key] = i; ok(); };
   i.onerror = () => tries > 0 ? setTimeout(() => loadPic(key, src, tries - 1).then(ok, fail), 250) : fail(); i.src = src;
 });
 const loadArt = () => Promise.all([
   loadPic('heroes', 'assets/heroes.webp'), loadPic('monsters', 'assets/monsters.webp'), loadPic('effects', 'assets/effects.webp'),
   ...['corner', 'gem', 'edge', 'stone'].map(n => loadPic('ui.' + n, `assets/ui/${n}.webp`)),
   ...[...ANIMATED].map(n => loadPic('anim.' + n, `assets/anim/hero${n}.webp`)),
+  ...ICONS.map(n => loadPic('icons.' + n, `assets/icons/${n}.webp`)),
   ...Object.keys(MAPS).map(n => loadPic('maps.' + n, `assets/maps/${n}.webp`)),
 ]).then(resize);
 
