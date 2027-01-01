@@ -54,13 +54,24 @@ function play(c, frame) {
   requestAnimationFrame(step);
 }
 
-// 만드는 동안. motes: 모여드는 재료의 색, pair: 서로 돌다 하나가 되는 것들의 색(신화는 전설 둘, 유일은 신화와 전리품 셋). 누르면 바로 결과로 넘어간다
-function showForging({ rarity, slot, motes, pair }, done) {
+// 고른 직업의 장비 그림을 한 가지 색의 실루엣으로. 그림이 없으면 null
+function gearShape(slot, who, tint) {
+  const pic = img.icons?.[slot];
+  if (who === null || !pic?.width) return null;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), n = gearCell(slot, who), s = pic.width / ICON_COLS[slot];
+  c.width = c.height = s;
+  g.drawImage(pic, n % ICON_COLS[slot] * s, (n / ICON_COLS[slot] | 0) * s, s, s, 0, 0, s, s);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = tint; g.fillRect(0, 0, s, s);
+  return c;
+}
+// 만드는 동안. who: 누구의 장비인지(유일은 null), motes: 모여드는 재료의 색, pair: 서로 돌다 하나가 되는 것들의 색(신화는 전설 둘, 유일은 신화와 전리품 셋). 누르면 바로 결과로 넘어간다
+function showForging({ rarity, slot, who = null, motes, pair }, done) {
   let over = false, timer = 0;
   const end = () => { if (over) return; over = true; clearTimeout(timer); done(); };
   timer = setTimeout(end, forgingTime(rarity) * 1000); // 창이 가려져 그림이 멈춰도 결과는 나온다
   if (calm()) return;
   const { c, g, w, h } = forgeCanvas(), x = w / 2, y = h * .44, hits = FORGING.hits[rarity], color = RARITY[rarity].color;
+  const hot = gearShape(slot, who, '#ff9d45'), white = hot && gearShape(slot, who, '#fff6dc');
   c.onclick = end;
   bits.length = 0;
   const dust = Array.from({ length: 34 }, (_, i) => ({ a: Math.random() * 6.3, r: 130 + Math.random() * 130, wait: Math.random() * .3, color: motes[i % motes.length] }));
@@ -97,7 +108,7 @@ function showForging({ rarity, slot, motes, pair }, done) {
       g.save(); g.translate(x, y); g.shadowColor = hold ? color : '#ff9a3a'; g.shadowBlur = 18 + flash * 30 + pulse * 26;
       g.fillStyle = flash > .5 ? '#fff6dc' : '#ff9d45';
       g.globalAlpha = 1 - heat; g.beginPath(); g.ellipse(0, 50 * (1 - heat), 46 - heat * 16, 26 + heat * 34, 0, 0, 7); g.fill();
-      g.globalAlpha = heat; g.fill(SHAPES[slot]); g.restore();
+      g.globalAlpha = heat; if (hot) g.drawImage(flash > .5 ? white : hot, -80, -80, 160, 160); else g.fill(SHAPES[slot]); g.restore();
     }
     drawBits(g, dt);
     g.restore();

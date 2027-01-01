@@ -109,7 +109,7 @@ function rollRarity() {
   for (const [rarity, rate] of DROP_RATE) if ((roll -= rate) < 0) return rarity;
   return 0;
 }
-// fix: 제작할 때 정해진 것 { rarity, slot, main, extra, effects, relic }. 없는 것은 무작위로 정한다
+// fix: 제작할 때 정해진 것 { rarity, slot, main, extra, effects, relic, for }. 없는 것은 무작위로 정한다
 function makeItem(level, minRarity = 0, fix = {}) {
   level = Math.min(MAX_LEVEL, level);
   const rarity = fix.rarity ?? Math.max(minRarity, rollRarity());
@@ -120,6 +120,7 @@ function makeItem(level, minRarity = 0, fix = {}) {
   if (rarity === LEGEND) it.unique = pickUnique(slot);
   if (fix.effects) it.effects = fix.effects;
   if (fix.relic) it.relic = fix.relic;
+  if (fix.for !== undefined) it.for = fix.for;
   return it;
 }
 const plusScale = it => 1 + .12 * (it.plus || 0);
@@ -191,14 +192,16 @@ const itemText = it => Object.entries(it.stats).map(([k, v]) => `${STAT_NAME[k]}
 // 아이콘. 장비 시트의 칸은 HEROES 순서, 재료 시트의 칸은 MATS 다음 TOOLS 순서다
 const ICON_COLS = { weapon: 5, armor: 5, charm: 5, mats: 4 }, NO_OWNER = { weapon: 0, armor: 2, charm: 3 }; // 아무도 끼지 않았으면 이 직업의 그림
 const icon = (sheet, n, color) => { const cols = ICON_COLS[sheet], x = n % cols, y = n / cols | 0; return `<x-icon aria-hidden="true" style="--r:${color};background-image:url(assets/icons/${sheet}.webp);background-size:${cols * 100}% 400%;background-position:${x / (cols - 1) * 100}% ${y / 3 * 100}%"></x-icon>`; };
-const gearIcon = (it, who = ownerOf(it.id)) => icon(it.slot, HEROES[who] && !it.relic ? +who : NO_OWNER[it.slot], RARITY[it.rarity].color);
+const gearIcon = (it, who = lookOf(it)) => icon(it.slot, gearCell(it.slot, it.relic ? null : who), RARITY[it.rarity].color);
+const gearCell = (slot, who) => HEROES[who] ? +who : NO_OWNER[slot];
 const matIcon = k => icon('mats', [...Object.keys(MATS), ...Object.keys(TOOLS)].indexOf(k), (MATS[k] || TOOLS[k]).color);
 const uniqueLine = it => uniquesOf(it).map(u => `<em class="uniq">✦ ${effectText(u[2])}</em>`).join('') + (relicOf(it) ? `<em class="uniq relic">❖ ${effectText(relicOf(it).fx)}</em>` : '');
-// 이름은 저장하지 않고 그때그때 짓는다: 앞말 + 낀 사람의 직업에 맞는 이름. 아무도 끼지 않았으면 부위 이름이 온다
+// 이름은 저장하지 않고 그때그때 짓는다: 앞말 + 낀 사람의 직업에 맞는 이름. 아무도 끼지 않았으면 만들 때 고른 직업, 그것도 없으면 부위 이름이 온다
+const lookOf = it => ownerOf(it.id) ?? it.for;
 const gearName = (it, who) => it.relic ? relicOf(it).name
   : `${it.rarity === MYTH ? '신화 ' : ''}${uniquesOf(it)[0]?.[1] ?? RARITY[it.rarity].name} ${HEROES[who]?.wear[it.slot] || SLOTS[it.slot]}`;
-// who: 이 동료가 꼈다면 어떤 이름인지. 비우면 지금 낀 사람
-const itemName = (it, who = ownerOf(it.id)) => `${gearName(it, who)}${it.plus ? ` +${it.plus}` : ''}`;
+// who: 이 동료가 꼈다면 어떤 이름인지. 비우면 지금 낀 사람이나 만들 때 고른 직업
+const itemName = (it, who = lookOf(it)) => `${gearName(it, who)}${it.plus ? ` +${it.plus}` : ''}`;
 const forgeCost = it => 60 * ((it.plus || 0) + 1) * WORTH[it.rarity];
 
 function openPanel(which) {
@@ -317,10 +320,10 @@ function traitTab(rec) {
 // 다시 그려도 스크롤 위치와 키보드 초점을 지킨다
 function redraw(html) {
   const tops = {}, at = document.activeElement?.closest?.('#camp [data-act]')?.dataset;
-  campEl.querySelectorAll('[data-scroll]').forEach(el => { tops[el.dataset.scroll] = el.scrollTop; });
+  campEl.querySelectorAll('[data-scroll]').forEach(el => { tops[el.dataset.scroll] = [el.scrollTop, el.scrollLeft]; });
   campEl.innerHTML = html;
   paintFaces();
-  campEl.querySelectorAll('[data-scroll]').forEach(el => { el.scrollTop = tops[el.dataset.scroll] || 0; });
+  campEl.querySelectorAll('[data-scroll]').forEach(el => { [el.scrollTop, el.scrollLeft] = tops[el.dataset.scroll] || [0, 0]; });
   if (at) campEl.querySelector(`[data-act="${at.act}"]${at.id === undefined ? '' : `[data-id="${at.id}"]`}`)?.focus({ preventScroll: true });
 }
 function renderKit() {
