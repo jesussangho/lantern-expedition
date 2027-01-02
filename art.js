@@ -59,7 +59,7 @@ addEventListener('resize', resize);
 const img = {};
 let picsDone = 0, picsAll = 1, farReady = false, farLoad = null;
 // 달온의 그림은 커서, 배를 탈 수 있게 된 사람만 받는다
-const FAR_MAPS = [20, 21, 22, 23];
+const FAR_MAPS = [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38];
 const farArt = () => farLoad ??= Promise.all([loadPic('monsters2', 'assets/monsters2.webp'), loadPic('npc2', 'assets/npc2.webp'), ...FAR_MAPS.map(n => loadPic('maps.' + n, `assets/maps/${n}.webp`))])
   .then(() => { farReady = true; }, e => { farLoad = null; throw e; });
 const loadPic = (key, src, tries = 6) => new Promise((ok, fail) => { // 연결이 끊기면 잠시 뒤 다시 받는다
@@ -238,6 +238,13 @@ function glow(x, y, r, color, a = 1, flat = 1) {
   ctx.drawImage(glowTex(color), x - r, y - r * flat, r * 2, r * 2 * flat);
   ctx.globalAlpha = 1;
 }
+function drawMoon(x, y, r, a = 1) { // 보름달. 달무리와 얼룩까지
+  ctx.globalCompositeOperation = 'lighter'; glow(x, y, r * 5, '#8fb4ff', .35 * a); glow(x, y, r * 2.2, '#dfeaff', .6 * a); ctx.globalCompositeOperation = 'source-over';
+  const disc = (dx, dy, k, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + dx * r, y + dy * r, k * r, 0, 7); ctx.fill(); };
+  ctx.globalAlpha = a; disc(0, 0, 1.05, '#26325a'); disc(0, 0, 1, '#f4f6ff'); ctx.globalAlpha = a * .7;
+  for (const [dx, dy, k] of [[-.35, -.25, .22], [.3, -.42, .13], [.28, .3, .26], [-.3, .42, .12], [.62, -.05, .1]]) disc(dx, dy, k, '#cdd6ee');
+  ctx.globalAlpha = 1;
+}
 const flicker = (t, i) => .86 + .09 * Math.sin(t * 9 + i * 2.1) + .05 * Math.sin(t * 23 + i * 5);
 
 // 맵마다의 빛 [x, y, 반지름, 색, 세기]와 공기
@@ -247,6 +254,21 @@ const AIR = {
   21: { air: 'dust', water: [[260, 110], [480, 60], [250, 220], [420, 320], [820, 440], [160, 640], [400, 620]] },
   22: { air: 'wisp', fog: '#2a5a6a', water: [[330, 150], [480, 200], [950, 690]], lights: [[330, 240, 110, '#5affc0', .5], [960, 320, 100, '#5affc0', .5], [1018, 436, 110, '#5affc0', .5], [936, 628, 130, '#5affc0', .5]] },
   23: { air: 'dust', lights: [[365, 186, 130, FIRE, .6], [978, 204, 130, FIRE, .6]] },
+  24: { air: 'bubble', fog: '#3aa0b0', water: [[520, 80], [400, 300], [620, 260], [480, 420]] },
+  25: { air: 'bubble', fog: '#3a90b0', water: [[540, 120], [760, 220], [440, 480], [640, 480]], lights: [[182, 578, 90, '#fff0e0', .4], [810, 348, 80, '#fff0e0', .4]] },
+  26: { air: 'bubble', fog: '#1c4a78', lights: [[186, 112, 120, '#4affe0', .5], [336, 215, 120, '#4affd0', .45], [124, 295, 110, '#4affc0', .45], [720, 165, 120, '#4affe0', .45], [965, 130, 120, '#d060ff', .5], [930, 295, 130, '#50e0ff', .5], [245, 615, 130, '#4affd0', .5], [925, 580, 130, '#d080ff', .5], [760, 625, 120, '#50d8ff', .45]] },
+  27: { air: 'dust', lights: [[660, 142, 130, FIRE, .55], [968, 212, 140, FIRE, .55], [543, 135, 90, FIRE, .35]] },
+  28: { air: 'ember', fog: '#4a3a34', lights: [[745, 262, 170, '#ff5a20', .6], [720, 420, 210, '#ff5a20', .4], [570, 142, 80, '#ff5a30', .35]] },
+  30: { air: 'dust', fog: '#c8a060', lights: [[195, 98, 200, '#ffd070', .5]] },
+  31: { air: 'dust', lights: [[82, 342, 110, '#50d8ff', .6], [288, 280, 100, '#50d8ff', .55], [437, 238, 80, '#50d8ff', .5], [622, 242, 80, '#50d8ff', .5], [773, 278, 100, '#50d8ff', .55], [978, 340, 110, '#50d8ff', .6]] },
+  32: { air: 'dust', lights: [[530, 540, 260, '#90b8ff', .25], [200, 668, 90, '#90d0ff', .5], [158, 510, 60, '#a0e0ff', .5], [522, 190, 130, '#ffe0a0', .3]] },
+  33: { air: 'leaf', water: [[335, 290], [770, 440], [850, 470]], lights: [[60, 90, 260, '#fff0b0', .4]] },
+  34: { air: 'dust', fog: '#f0c0d8', lights: [[530, 380, 260, '#fff4d0', .25]] },
+  35: { air: 'wisp', fog: '#3a5078', lights: [[537, 450, 240, '#60b8ff', .45], [265, 60, 120, '#b8dcff', .5], [885, 80, 140, '#b8dcff', .5]] },
+  36: { air: 'snow', fog: '#6ab0c8', lights: [[700, 80, 300, '#6affb0', .3], [350, 80, 240, '#6affb0', .25]] },
+  37: { air: 'dust', fog: '#3a5088', lights: [[425, 205, 110, FIRE, .6], [640, 205, 110, FIRE, .6], [215, 245, 110, FIRE, .55], [52, 370, 90, FIRE, .5], [530, 480, 260, '#9fc4ff', .3]] },
+  38: { air: 'wisp', fog: '#3a5aa0', lights: [[730, 210, 260, '#cfe4ff', .5], [530, 470, 300, '#fff2d0', .25]] },
+  29: { air: 'dust', lights: [[537, 440, 300, '#ffe6b0', .22]] },
   0: { air: 'firefly' }, 1: { air: 'dust' }, 2: { air: 'firefly', water: [[300, 640], [900, 480], [640, 690], [100, 650]] },
   3: { air: 'dust', lights: [[426, 232, 150, FIRE, .5], [338, 602, 150, FIRE, .5], [660, 562, 150, FIRE, .5]] },
   4: { air: 'leaf' }, 5: { air: 'leaf' }, 6: { air: 'firefly', fog: '#1c4a55' },
@@ -310,9 +332,11 @@ for (const A of Object.values(AIR)) {
   if (A.water) A.water = wide(A.water);
   if (A.lights) A.lights = A.lights.map(([x, y, r, ...o]) => [x * SPREAD, y * SPREAD, r * 1.5, ...o]);
 }
-const GRASSY = new Set([0, 1, 2, 4, 5, 6, 7, 12]); // 풀이 자라는 곳 (지하와 성 안은 제외)
+const GRASSY = new Set([0, 1, 2, 4, 5, 6, 7, 12, 33]); // 풀이 자라는 곳 (지하와 성 안은 제외)
+const SEA = new Set([24, 25, 26, 35, 37]); // 바다 밑과 폭풍 속. 푸른 바닥이 눈밭은 아니다
 // 바닥 색을 보고 풀포기·꽃·자갈·금을 심는다
 function decorate(g, n) {
+  if (n === 29 || n === 32) return; // 시계판과 별자리 바닥 위에는 아무것도 없다
   const c = mk(264, 188), q = c.getContext('2d', { willReadFrequently: true }); q.drawImage(img.maps[n], 0, 0, 264, 188);
   const D = q.getImageData(0, 0, 264, 188).data, ink = '#1a1410', wet = [...(MAPS[n].water || []), ...(MAPS[n].lava || [])];
   const spots = [];
@@ -322,7 +346,7 @@ function decorate(g, n) {
     const i = (((y / MAP_H * 188) | 0) * 264 + ((x / MAP_W * 264) | 0)) * 4, R = D[i], G = D[i + 1], B = D[i + 2], L = R * .3 + G * .59 + B * .11;
     if (L < 34 || (R > 190 && B < 70)) continue;
     const tone = (k, d = 0) => `rgb(${Math.min(255, R * k + d) | 0},${Math.min(255, G * k + d) | 0},${Math.min(255, B * k + d * .6) | 0})`;
-    const green = GRASSY.has(n) && G > R * 1.08 && G > B * 1.15, icy = B > R * 1.25 && L > 130;
+    const green = GRASSY.has(n) && G > R * 1.08 && G > B * 1.15, icy = B > R * 1.25 && L > 130 && !SEA.has(n);
     if (!on && !(green && walkable(n, x + 50, y) | walkable(n, x - 50, y) | walkable(n, x, y + 50))) continue;
     g.save(); g.translate(x, y);
     if (green) { // 풀포기, 가끔 꽃
@@ -384,7 +408,7 @@ const wrap = (v, m) => ((v % m) + m) % m;
 function drawAir(n, t) { // 떠다니는 것들. 상태 없이 시간으로만 계산한다
   const A = AIR[n] || {}, kind = A.air, W = MAP_W, H = MAP_H;
   if (A.fog) for (let i = 0; i < 14; i++) glow(wrap(hash(i) * W + t * (8 + hash(i + 9) * 10), W + 500) - 250, H * (.15 + .85 * hash(i + 3)) + Math.sin(t * .3 + i) * 20, 190 + 90 * hash(i + 5), A.fog, .17, .45);
-  const N = { snow: 230, ember: 150, firefly: 80, dust: 90, leaf: 44, spore: 110, wisp: 50 }[kind] || 0;
+  const N = { snow: 230, ember: 150, firefly: 80, dust: 90, leaf: 44, spore: 110, wisp: 50, bubble: 70 }[kind] || 0;
   if (kind !== 'leaf' && kind !== 'snow') ctx.globalCompositeOperation = 'lighter';
   for (let i = 0; i < N; i++) {
     const a = hash(i), b = hash(i + 200), c = hash(i + 400), tw = .5 + .5 * Math.sin(t * (1.2 + 2 * c) + i * 7);
@@ -394,6 +418,7 @@ function drawAir(n, t) { // 떠다니는 것들. 상태 없이 시간으로만 �
     else if (kind === 'dust') glow(wrap(a * W + t * 6, W), b * H + Math.sin(t * .4 + i) * 20, 2 + 2.4 * c, '#ffe6b0', tw * .5);
     else if (kind === 'spore') glow(a * W + Math.sin(t * .6 + i) * 30, wrap(b * H - t * (7 + 8 * c), H), 3 + 4 * c, '#a8ffb8', tw * .55);
     else if (kind === 'wisp') glow(wrap(a * W + t * 9 * (c - .5), W), b * H + Math.sin(t * .8 + i) * 30, 6 + 9 * c, n === 19 ? '#c88aff' : '#8ab8ff', tw * .42);
+    else if (kind === 'bubble') { const r = 1.6 + 4.2 * c * c, x = a * W + Math.sin(t * 1.1 + i) * 12, y = wrap(b * H - t * (22 + 34 * c), H); ctx.globalAlpha = .5; ctx.strokeStyle = '#c8f6ff'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.globalAlpha = .7; ctx.fillStyle = '#fff'; ctx.fillRect(x - r * .45, y - r * .45, 1.3, 1.3); }
     else if (kind === 'leaf') {
       ctx.save(); ctx.globalAlpha = .9; ctx.translate(wrap(a * W - t * (22 + 20 * c), W), wrap(b * H + t * (14 + 12 * c), H)); ctx.rotate(Math.sin(t * 2 + i) * 1.3 + i);
       ctx.fillStyle = ['#d8a03c', '#8fb040', '#c8702c'][i % 3]; ctx.beginPath(); ctx.ellipse(0, 0, 4.5, 1.9, 0, 0, 7); ctx.fill(); ctx.restore();
@@ -472,7 +497,7 @@ function minimap(n, x, y, w, fog, dots, view) { // dots: [x, y, 색, 크기]
   for (const [px, py, c, r] of dots) { ctx.fillStyle = '#0a0b0e'; ctx.beginPath(); ctx.arc(x + px * k, y + py * k, r + 1.3, 0, 7); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + px * k, y + py * k, r, 0, 7); ctx.fill(); }
   ctx.restore();
 }
-const DAYLIGHT = new Set([0, 1, 2, 3, 4, 5, 8]); // 바깥의 밝은 곳은 덜 어둡다
+const DAYLIGHT = new Set([0, 1, 2, 3, 4, 5, 8, 24, 25, 30, 33, 34, 36]); // 바깥의 밝은 곳은 덜 어둡다
 function curtain(t) { // 길을 옮길 때 화면이 어두워졌다 밝아진다
   if (t < .7) { ctx.fillStyle = `rgba(5,6,12,${1 - t / .7})`; ctx.fillRect(0, 0, VW, VH); }
 }

@@ -281,7 +281,7 @@ function renderMap() {
     </button>`; }).join('');
 
   const team = save.party.map(id => `${HEROES[id].name} Lv.${save.heroes[id].lv}`).join(' · ');
-  campEl.innerHTML = `<h1>모험 지도</h1><p>출전: ${team}<br>원정 중 ${touchOn ? '멈춤 단추' : 'Esc'}로 멈추거나 돌아올 수 있습니다 · 쓰러져도 경험치와 장비는 남습니다${far ? '<br>더 먼 바다는 아직 그려지지 않았습니다' : ''}</p>
+  campEl.innerHTML = `<h1>모험 지도</h1><p>출전: ${team}<br>원정 중 ${touchOn ? '멈춤 단추' : 'Esc'}로 멈추거나 돌아올 수 있습니다 · 쓰러져도 경험치와 장비는 남습니다${far && moonUp() ? '<br>달빛 아래, 바다가 모두 그려졌습니다' : ''}</p>
     <div class="atlas">${nightCard()}${map}</div>${closeButton}`;
 }
 

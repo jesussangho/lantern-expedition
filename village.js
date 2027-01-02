@@ -14,10 +14,12 @@ function enterTown(at) {
   keys.clear(); pressed.clear();
   V = { ...nearestWalk(TOWN_MAP, keep.x, keep.y), dir: 3, walk: 0, moving: false, time: 0, toast: null, trail: [] };
   for (let i = 1; i < 14; i++) V.trail.push(nearestWalk(TOWN_MAP, V.x - i * 9, V.y + i * 2));
-  [V.camx, V.camy] = camAt(V.x, V.y - 20);
+  [V.camx, V.camy] = camAt(V.x, eyeY());
   persist();
 }
 
+// 카메라가 보는 높이. 달이 뜬 달온에서는 부두로 올라갈수록 하늘을 올려다본다
+const eyeY = () => V.y - 20 - (here() === TOWNS.dalon && moonUp() ? clamp(440 * SPREAD - V.y, 0, 180) : 0);
 const nearSpot = () => spotsHere().find(s => Math.hypot(s.x - V.x, s.y - V.y) < 95);
 // 터치: 사람이나 장소를 누르면 걸어가서 말을 건다
 function tapTown(e) {
@@ -145,7 +147,7 @@ function updateTown(dt) {
   if (pressed.has('KeyB')) return openPanel('bag');
   if (near && (pressed.has('Space') || pressed.has('Enter') || pressed.has('KeyF'))) use(near);
   if (!V) return;
-  const k = Math.min(1, dt * 6), [x, y] = camAt(V.x, V.y - 20);
+  const k = Math.min(1, dt * 6), [x, y] = camAt(V.x, eyeY());
   V.camx += (x - V.camx) * k; V.camy += (y - V.camy) * k;
 }
 
@@ -160,6 +162,18 @@ function townHudLow(x) {
   if (x < 236 * k) return (narrow() ? 32 + 63 * save.party.length + 46 : 32 + 63 + 46) * k;
   return x > VW - 290 * k ? (98 + 54 + lines * 19 + (lines ? 8 : 0) + 15 + 174 * MAP_H / MAP_W + 10) * k : 0;
 }
+function drawTownMoon(t) { // 달온의 하늘에 돌아온 달, 바다에 난 달빛 길, 분수에 비친 달
+  const k = SPREAD, x = 640 * k;
+  drawMoon(x, 76 * k, 28 * k);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 12; i++) glow(x + Math.sin(t * 1.5 + i * 2.3) * (4 + i) * k, (132 + i * 9) * k, (15 + i * 2) * k, '#cfe0ff', .42 - i * .02, .16);
+  ctx.globalCompositeOperation = 'source-over';
+}
+function drawWellMoon(t) { // 분수 그림 위에 얹는다
+  const k = SPREAD, x = (488 + Math.sin(t * 1.3)) * k, y = 506 * k;
+  ctx.globalCompositeOperation = 'lighter'; glow(x, y, 46 * k, '#dfeaff', .5 + .08 * Math.sin(t * 2), .6); ctx.globalCompositeOperation = 'source-over';
+  ellipse(x, y, 15 * k, 8 * k, '#f4f6ff'); ellipse(x - 5 * k, y - 2 * k, 3.4 * k, 1.8 * k, '#cdd6ee'); ellipse(x + 5 * k, y + 2 * k, 4 * k, 2 * k, '#cdd6ee');
+}
 function drawTown() {
   const T = here(), TOWN_MAP = T.map, haeon = T === TOWNS.haeon, SPOTS = spotsHere(), LAMPS = T.lamps;
   const t = V.time, done = townDone(), day = T.day();
@@ -168,6 +182,7 @@ function drawTown() {
   ctx.fillStyle = '#05060c'; ctx.fillRect(0, 0, VW, VH);
   ctx.save(); world();
   drawMap(TOWN_MAP);
+  const moon = !haeon && moonUp(); if (moon) drawTownMoon(t);
   drawGround(TOWN_MAP, t);
   const near = nearSpot(), things = frontItems(TOWN_MAP);
   if (haeon) things.push({ y: 560 * SPREAD, draw: place(TENT, 96 * SPREAD, 606 * SPREAD, .58) }, { y: 470 * SPREAD, draw: place(BRAZIER, 176 * SPREAD, 482 * SPREAD, .42) }, { y: 355 * SPREAD, draw: place(SIGN, 985 * SPREAD, 378 * SPREAD, .6) });
@@ -183,6 +198,7 @@ function drawTown() {
       drawUnit('heroes', HEROES[id].row, at.x, at.y, 1, { dir: V.dir, walk: V.moving ? V.walk + i : null, time: t, seed: id, gleam: gleamOf(id) });
     } });
   });
+  if (moon) things.push({ y: 596 * SPREAD, draw: () => drawWellMoon(t) });
   things.sort((a, b) => a.y - b.y).forEach(u => u.draw());
   const lead = save.party[0]; // 앞장선 영웅이 우물 뒤로 가면 비쳐 보인다
   if (FRONTS[TOWN_MAP].some(([y, poly]) => V.y < y && inAny(V.x, V.y - 30, [poly]))) { ctx.globalAlpha = .55; drawUnit('heroes', HEROES[lead].row, V.x, V.y, 1, { dir: V.dir, walk: V.moving ? V.walk : null, time: t, seed: lead }); ctx.globalAlpha = 1; }
@@ -196,7 +212,7 @@ function drawTown() {
   const holes = [[V.x, V.y - 30, 230, .85], ...(haeon ? [[176 * SPREAD, 450 * SPREAD, 240, .9]] : AIR[TOWN_MAP].lights.map(([x, y, r, , p]) => [x, y, r * 1.5, p * 1.6]))];
   LAMPS.forEach(([x, y], i) => { if (save.cleared[i]) holes.push([x, y - 60, 160, .95]); });
   SPOTS.forEach(s => holes.push([s.x, s.y - 30, 90, .55]));
-  if (!day) drawDark(V.camx, V.camy, '#101a4a', haeon ? .4 - .05 * done : .26, holes);
+  if (!day) drawDark(V.camx, V.camy, '#101a4a', haeon ? .4 - .05 * done : moon ? .14 : .26, holes);
   else { ctx.fillStyle = 'rgba(255,190,100,.10)'; ctx.fillRect(0, 0, VW, VH); }
 
   ctx.save(); world();

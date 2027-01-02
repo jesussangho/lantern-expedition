@@ -20,6 +20,16 @@ const MATS = { // region: 나오는 지역, slot: 만들 수 있는 부위, kind
   dew:   { name: '밤이슬',            color: '#a9b8ff', kind: 'dew' },
   shell: { name: '방패 게 껍데기',    color: '#f0a070', kind: 'region', region: 6, slot: 'armor' }, // 여기부터 달온. 그림은 mats2 시트
   wick:  { name: '선장의 초록 등',    color: '#8ff0b0', kind: 'trophy', region: 6, slot: 'weapon' },
+  pearl: { name: '뿌연 진주',         color: '#e0dcf8', kind: 'region', region: 7, slot: 'charm' },
+  altar: { name: '신전 조각',         color: '#d8d0b8', kind: 'trophy', region: 7, slot: 'armor' },
+  cog:   { name: '태엽 톱니',         color: '#e0b860', kind: 'region', region: 8, slot: 'weapon' },
+  kiln:  { name: '꺼지지 않는 화로',  color: '#ffae4a', kind: 'trophy', region: 8, slot: 'charm' },
+  cover: { name: '금서 가죽',         color: '#d08a68', kind: 'region', region: 9, slot: 'armor' },
+  quill: { name: '스핑크스의 날개깃', color: '#f0c050', kind: 'trophy', region: 9, slot: 'weapon' },
+  cloud: { name: '먹구름 한 줌',      color: '#a8bce0', kind: 'region', region: 10, slot: 'charm' },
+  plume: { name: '그리핀의 폭풍깃',   color: '#7f94e8', kind: 'trophy', region: 10, slot: 'armor' },
+  ember: { name: '등대지기의 불씨',   color: '#ffb060', kind: 'region', region: 11, slot: 'weapon' },
+  moon:  { name: '고래가 품은 달빛',  color: '#dfeaff', kind: 'trophy', region: 11, slot: 'charm' },
 };
 const MAT_DROP = { foe: .1, elite: 1, chief: 3, chest: 3, trophy: 1 }; // 보통 적은 확률, 나머지는 개수
 const DEW = { night: 1, third: 1 };                            // 밤을 넘길 때마다, 세 번째 밤마다 더

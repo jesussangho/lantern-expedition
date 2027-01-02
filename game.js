@@ -170,7 +170,7 @@ function populate(n) {
 const AFFIXES = {
   swift: ['날쌘', '#5ad0ff'], blast: ['폭발하는', '#ff7a2a'], tough: ['단단한', '#c8b48a'], blood: ['피를 빠는', '#ff3a5a'],
 };
-const ELITES = [0, 1, 1, 2, 2, 3, 3]; // 지역마다 한 방에 나오는 정예 수
+const ELITES = [0, 1, 1, 2, 2, 3, 3, 3, 3, 3, 3, 3]; // 지역마다 한 방에 나오는 정예 수
 function makeElite(f) {
   const keys_ = Object.keys(AFFIXES), affix = S.tier ? keys_[(Math.random() * keys_.length) | 0] : 'tough';
   f.def = { ...f.def, scale: f.def.scale * 1.3, dmg: f.def.dmg * 1.3, speed: f.def.speed * (affix === 'swift' ? 1.55 : 1) };
@@ -200,7 +200,7 @@ function hurtFoe(f, dmg, from, ult = false, heavy = false) {
   if (from) dmg *= strikeScale(from, f);
   dmg *= 1 + lasting(f.judged);
   if (f.roar > S.time) dmg *= .15; // 포효하는 동안은 거의 먹히지 않는다
-  dmg = big(f) ? guardBoss(f, dmg, from) : QUIRK[f.type]?.hurt?.(f, dmg, from, heavy) ?? dmg;
+  dmg = big(f) ? guardBoss(f, dmg, from, heavy) : (QUIRK[f.type]?.hurt?.(f, dmg, from, heavy) ?? dmg) * (shaded(f) ? .5 : 1);
   if (from) dmg = boonHit(from, f, dmg, heavy);
   dmg = Math.round(dmg * rand(.85, 1.15) * (combo ? 1.5 + has(from, 'combo') : 1) * (crit ? 1.6 + has(from, 'critDmg') : 1));
   if (from) {
@@ -226,6 +226,7 @@ function hurtFoe(f, dmg, from, ult = false, heavy = false) {
     const side = from ? Math.sign(f.x - from.x) || 1 : 1;
     save.stats.kills++;
     if (f.def.ai === 'boss') { f.hp = 0; deathScene(f); return; }
+    if (S.region.whale && f === S.mid) { f.hp = 0; moonScene(f); return; }
     S.corpses.push({ ...f, vx: side * rand(180, 320), vy: -rand(200, 340), z: 0, spin: 0, t: .7 });
     sfx('die');
     if (from) onKill(from);
@@ -772,11 +773,11 @@ function updateFoe(f, dt) {
 
 // 마을로 돌아온다. 처음 정복했다면 이야기를 듣고, 새 동료가 있으면 맞이한다
 function leaveRun() {
-  const chapter = S.first ? CHAPTERS[S.regionId].clear : null, ending = S.first && S.region.dragon;
+  const chapter = S.first ? CHAPTERS[S.regionId].clear : null, ending = S.first && (S.region.dragon ? ENDING : S.region.whale ? MOONRISE : null);
   enterTown(here().front);
   const recruitNow = () => { if (save.offer) openPanel('camp'); };
   const after = () => { if (chapter) talk(chapter, recruitNow); else recruitNow(); };
-  if (ending) playFilm(ENDING, after); else after();
+  if (ending) playFilm(ending, after); else after();
 }
 
 // ── 지역마다 다른 함정 ──
@@ -786,6 +787,11 @@ const TRAPS = {
   poison: [5, me => { for (let i = 0; i < 2; i++) hazard({ ...(i ? randomWalk(mapNo(), me, 0, 380) : { x: me.x, y: me.y }), r: 80, delay: 1.2, frac: .08, fx: 13, pool: true }); }],
   arrows: [5, me => hazard({ kind: 'band', x: me.x, x0: 0, x1: MAP_W, y: me.y, w: 34, delay: 1.1, frac: .22, fx: 3 })],
   fire: [3.5, me => { for (let i = 0; i < 3; i++) hazard({ ...(i ? randomWalk(mapNo(), me, 0, 380) : { x: me.x, y: me.y }), r: 66, delay: 1, frac: .18, fx: 9 }); }],
+  gust: [7, me => { const way = Math.random() < .5 ? -1 : 1; blow({ hp: 1 }, way, 6, 1.5, .9); say(me.x, me.y - 120, way > 0 ? '바람이 분다 ▶' : '◀ 바람이 분다', '#d8f0ff', 18); }], // 다치지는 않지만 옆으로 밀린다
+  frost: [6, me => { for (let i = 0; i < 2; i++) hazard({ ...(i ? randomWalk(mapNo(), me, 0, 380) : { x: me.x, y: me.y }), r: 80, delay: 1.3, frac: .1, web: 1, fx: 10 }); }], // 발밑이 얼어붙는다
+  sand: [5.5, me => { for (let i = 0; i < 2; i++) hazard({ ...(i ? randomWalk(mapNo(), me, 0, 380) : { x: me.x, y: me.y }), r: 78, delay: 1.3, frac: .1, web: 1, fx: 18 }); }], // 천장에서 쏟아지는 모래. 발이 묻힌다
+  steam: [4.5, me => { for (let i = 0; i < 3; i++) hazard({ ...(i ? randomWalk(mapNo(), me, 0, 380) : { x: me.x, y: me.y }), r: 66, delay: 1.2, frac: .13, fx: 9 }); }], // 바닥 틈으로 솟는 증기
+  current: [5.5, me => hazard({ kind: 'col', x: me.x, y: me.y, y0: 0, y1: MAP_H, w: 44, delay: 1.3, frac: .14, fx: 10 })], // 위아래로 지나가는 해류
   tide: [5.5, me => hazard({ kind: 'band', x: MAP_W / 2, x0: 0, x1: MAP_W, y: me.y, w: 44, delay: 1.3, frac: .14, fx: 10 })],
 };
 function updateTerrain(dt) {
@@ -1135,7 +1141,7 @@ function drawFoe(f) {
   const flap = fly ? Math.sin(S.time * (pale ? 3 : 11) + (f.seed ??= Math.random() * 6)) : 0;
   const walking = !wind && !f.asleep && f.stun <= 0 && f.lastX !== undefined && Math.hypot(f.x - f.lastX, f.y - f.lastY) > .15;
   f.lastX = f.x; f.lastY = f.y;
-  drawUnit(f.def.sheet || 'monsters', f.def.row, f.x + (wind ? Math.sin(S.time * 55) * 1.6 : 0), f.y, sc, { dir: f.asleep ? 1 : f.dir, walk: walking ? f.walk * .9 : null, time: S.time, seed: f.seed ??= Math.random() * 6,
+  drawUnit(f.def.sheet || 'monsters', f.def.row, f.x + (wind ? Math.sin(S.time * 55) * 1.6 : 0), f.y, sc, { dir: f.asleep || shutIn(f) ? 1 : f.dir, walk: walking ? f.walk * .9 : null, time: S.time, seed: f.seed ??= Math.random() * 6,
     lift: (fly ? 20 + flap * 6 : hop * 13) + (f.drop || 0) * 520 + liftOf(f), sx: fly ? 1 + flap * .07 : slime ? 1.1 - hop * .2 : wind ? 1.05 : 1, sy: fly ? 1 - flap * .05 : slime ? .9 + hop * .22 : wind ? .95 : 1,
     rot: f.down > 0 ? 1.45 : weary ? .1 * Math.sin(S.time * 5) : f.vx ? clamp(f.vx / 1600, -.2, .2) : wind ? (f.dir === 2 ? .1 : -.1) : 0, alpha: (pale ? .82 : 1) * (f.fade ?? 1) * (f.veil > 0 ? .18 : 1), still: f.asleep || f.stone > 0 || f.down > 0,
     flash: f.stone > 0 ? .7 : f.counter > S.time ? .35 + .2 * Math.sin(S.time * 14) : f.flash > 0 ? (big(f) ? .35 : .6) : f.enraged ? .12 + .1 * Math.sin(S.time * 8) : wind ? .25 + .2 * Math.sin(S.time * 30) : 0, flashColor: f.stone > 0 ? '#8a909c' : f.counter > S.time ? '#ffd56a' : f.flash > 0 ? '#fff' : '#ff3020' });
@@ -1162,11 +1168,12 @@ function draw() {
   drawPortals();
   for (const p of S.pools) { ellipse(p.x, p.y, p.r, p.r / 1.6, `rgba(70,170,50,${.35 * Math.min(1, p.t)})`, `rgba(170,255,120,${.5 * Math.min(1, p.t)})`); for (let i = 0; i < 5; i++) { const q = (t * .9 + i * .37) % 1; ellipse(p.x + Math.cos(i * 2.5) * p.r * .6, p.y + Math.sin(i * 2.5) * p.r * .34 - q * 8, 5 * q + 1, 4 * q + 1, null, `rgba(200,255,150,${(1 - q) * .8})`); } }
   drawFlames(t);
+  drawRiddle(); drawStorm(t);
   S.hazards.forEach(drawZone);
 
   const here = propsHere(), units = frontItems(m);
   for (const f of S.foes) units.push({ y: f.y, draw: () => shrouded(f) || drawFoe(f) });
-  if (S.scene?.kind === 'death' && !S.foes.includes(S.scene.foe)) units.push({ y: S.scene.foe.y, draw: () => drawFoe(S.scene.foe) });
+  if (['death', 'moon'].includes(S.scene?.kind) && !S.foes.includes(S.scene.foe)) units.push({ y: S.scene.foe.y, draw: () => drawFoe(S.scene.foe) });
   for (const h of S.party) units.push({ y: h.hp > 0 ? h.y : h.y - 20, draw: () => { drawHero(h); drawMods(h, t); } });
   if (S.room !== 'side') units.push({ y: spot('lamp').y, draw: () => drawLantern(spot('lamp').x, spot('lamp').y, 1, isLit(), t) });
   drawTask(units);
@@ -1325,7 +1332,7 @@ function drawHud() {
     ctx.fillStyle = `rgba(4,4,10,${Math.min(.78, S.over.t * 1.2)})`; ctx.fillRect(0, 0, VW, VH);
     const m = Math.floor(S.time / 60), s = String(Math.floor(S.time % 60)).padStart(2, '0'), w = 470, x = VW / 2 - w / 2, y = VH / 2 - 115;
     slab(x, y, w, S.gift ? 286 : 230, { gems: true });
-    goldText(S.over.won ? (S.region.dragon ? '어둠이 걷혔다' : `${S.region.name} 정복!`) : S.night ? `${nightName(S.night.n)}에 불이 꺼졌다` : '원정대가 쓰러졌다', VW / 2, y + 62, 34);
+    goldText(S.over.won ? (S.region.dragon ? '어둠이 걷혔다' : S.region.whale ? '달이 돌아왔다' : `${S.region.name} 정복!`) : S.night ? `${nightName(S.night.n)}에 불이 꺼졌다` : '원정대가 쓰러졌다', VW / 2, y + 62, 34);
     [['원정 시간', `${m}:${s}`], ['경험치', `+${Math.round(S.xp)}`], ['얻은 장비', `${S.loot.length}개`]].forEach(([a, b], i) => { const cx = VW / 2 + (i - 1) * 140; text(a, cx, y + 104, 12, '#bdb7a6'); text(b, cx, y + 130, 20, PARCH); });
     if (againText()) hint(againText(), VW / 2, y - 26, 15);
     if (!touchOn) hint(S.over.won || S.night ? 'Enter — 마을로' : 'R — 마지막 등불에서 다시   ·   Enter — 마을로', VW / 2, y + (S.gift ? 248 : 186), 14);

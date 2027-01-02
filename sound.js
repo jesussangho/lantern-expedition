@@ -103,6 +103,13 @@ const THEMES = {
   lair:    { root: 45, mode: 'dominant', bpm: 94,  form: 'AB-', lead: 'choir',   bed: ['pad'],          beat: 'T..T..o.', heat: 'TooTooTo', air: 'deep' },
   harbor:  { root: 50, mode: 'dorian',   bpm: 84,  form: 'A-B', lead: 'flute',   bed: ['pad'],          arp: 'harp', beat: 'k.......', air: 'wind' },
   shore:   { root: 43, mode: 'minor',    bpm: 88,  form: '-A-B', lead: 'horn',   bed: ['pad', 'choir'], beat: 'T..d..d.', heat: 'TsooTso.', air: 'deep' },
+  coral:   { root: 52, mode: 'dorian',   bpm: 76,  form: 'A-B-', lead: 'bell',   bed: ['pad', 'choir'], arp: 'harp', beat: 'd...d...', heat: 'T.d.To.d', air: 'deep' },
+  works:   { root: 45, mode: 'harmonic', bpm: 108, form: 'A-B-', lead: 'bell',   bed: ['pad'],          arp: 'bell', beat: 'a.k.a.kk', heat: 'T.s.To.s', air: 'deep' },
+  library: { root: 50, mode: 'dominant', bpm: 80,  form: '-A-B', lead: 'harp',   bed: ['pad', 'choir'], arp: 'harp', beat: 'd..k..d.', heat: 'T.dkTod.', air: 'deep' },
+  sky:     { root: 55, mode: 'major',    bpm: 96,  form: 'A-B-', lead: 'flute',  bed: ['pad', 'choir'], arp: 'harp', beat: 'T...d.k.', heat: 'T.dsT.ds', air: 'deep' },
+  beacon:  { root: 47, mode: 'minor',    bpm: 72,  form: '-A-B', lead: 'bell',   bed: ['pad', 'choir'], arp: 'harp', beat: 'd.......', heat: 'T..dT.sd', air: 'wind' },
+  whale:   { root: 45, mode: 'dorian',   bpm: 126, form: '-AB', lead: 'choir',   bed: ['choir', 'pad'], drive: 'strings', beat: 'T.o.T.oo' },
+  moonlit: { root: 52, mode: 'major',    bpm: 76,  form: 'AB-', lead: 'harp',    bed: ['pad', 'choir'], arp: 'bell', beat: 'k.......', air: 'wind' },
   boss:    { root: 48, mode: 'minor',    bpm: 138, form: '-AB', lead: 'horn',    bed: ['choir'], drive: 'strings', beat: 'T.oTs.oT' },
   dragon:  { root: 50, mode: 'harmonic', bpm: 148, form: '-ABA', lead: 'horn',   bed: ['choir', 'pad'], drive: 'strings', beat: 'TsoTsoTs' },
 };
